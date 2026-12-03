@@ -1,6 +1,15 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "sceptre:item/sceptre"
+    "type": "minecraft:composite",
+    "models": [
+      { "type": "minecraft:model", "model": "sceptre:item/sceptre" },
+      {
+        "type": "minecraft:condition",
+        "property": "minecraft:has_component",
+        "component": "sceptre:socket",
+        "on_true": { "type": "minecraft:model", "model": "sceptre:item/socket_stone" },
+        "on_false": { "type": "minecraft:empty" }
+      }
+    ]
   }
 }

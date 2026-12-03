@@ -1,10 +1,16 @@
 # 开发流程
 
-本项目面向 Minecraft Java Edition 26.3 和 Fabric Loader 0.20.1。Mod 的目标是让玩家在权杖上装入不同方块并获得对应效果。当前版本提供可用命令领取的空权杖。
+本项目面向 Minecraft Java Edition 26.3 和 Fabric Loader 0.20.1。Mod 的目标是让玩家在权杖上装入不同方块并获得对应效果。当前版本提供可装卸普通石头的权杖。
 
 ## 工程布局
 
 根目录是 Gradle / Fabric Loom 工程。[SceptreMod.java](../../src/main/java/sceptre/SceptreMod.java) 在通用入口注册物品。[客户端物品定义](../../src/main/resources/assets/sceptre/items/sceptre.json) 指向[游戏模型](../../src/main/resources/assets/sceptre/models/item/sceptre.json)。修改造型或展示变换时，在 [Blockbench 源模型](../../models/sceptre/sceptre.bbmodel) 中编辑，再将 Java 模型导出到游戏模型的位置。构建会将源模型同目录的 PNG 打包到物品纹理目录。
+
+## 石头装卸
+
+主手持空杖，副手拿普通石头，按使用键装入一个。箱子、村民等先按原版顺序处理交互；对空气使用最容易测试。副手拿其他方块时，轮到空杖处理的使用动作会安静结束。石头装入后显示在杖头。在游戏世界中，一只手拿已装填的权杖、另一只手腾空，按已绑定的换手键即可卸下到空手。如果副手还有剩余石头，两手都有物品，按键会正常交换。
+
+[SceptreItem.java](../../src/main/java/sceptre/SceptreItem.java) 在服务端转移物品，以组件 `sceptre:socket` 保存一个带原物品数据的石头。[换手处理](../../src/main/java/sceptre/mixin/SwapHandMixin.java) 复用原版换手动作。客户端物品定义根据同一组件决定是否叠加[石头模型](../../src/main/resources/assets/sceptre/models/item/socket_stone.json)。石头模型继承杖体的展示变换，改变握姿时两个部分一起移动。
 
 ## 调整第三人称握姿
 
