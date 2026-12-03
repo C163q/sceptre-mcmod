@@ -11,9 +11,10 @@ import net.minecraft.world.item.Item;
 public final class SceptreMod implements ModInitializer {
     @Override
     public void onInitialize() {
+        Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, Identifier.fromNamespaceAndPath("sceptre", "socket"), SceptreItem.SOCKET);
         var id = Identifier.fromNamespaceAndPath("sceptre", "sceptre");
         var key = ResourceKey.create(Registries.ITEM, id);
         var properties = new Item.Properties().setId(key).stacksTo(1);
-        Registry.register(BuiltInRegistries.ITEM, key, new Item(properties));
+        Registry.register(BuiltInRegistries.ITEM, key, new SceptreItem(properties));
     }
 }
