@@ -13,7 +13,8 @@ import net.minecraft.world.item.component.TooltipProvider;
 
 record ProjectileTraits(Map<Trait, Integer> levels) implements TooltipProvider {
     enum Trait implements StringRepresentable {
-        POWER("power", true);
+        POWER("power", true),
+        PUNCH("punch", true);
 
         private final String id;
         private final boolean positiveIsBeneficial;
