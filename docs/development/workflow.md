@@ -1,10 +1,22 @@
 # 开发流程
 
-本项目面向 Minecraft Java Edition 26.3 和 Fabric Loader 0.20.1。Mod 的目标是让玩家在权杖上装入不同方块并获得对应效果。目前仓库已有可编辑的空杖模型，游戏工程和可运行的 Mod 待接入。
+本项目面向 Minecraft Java Edition 26.3 和 Fabric Loader 0.20.1。Mod 的目标是让玩家在权杖上装入不同方块并获得对应效果。当前版本提供可用命令领取的空权杖。
 
 ## 工程布局
 
-[models/sceptre/](../../models/sceptre/) 保存 Blockbench 源模型和像素贴图。建立 Fabric 工程时，在仓库根目录使用单个 Gradle 工程，将 Java 源码放在 `src/main/java/`，将 Mod 元数据和游戏加载的资源放在 `src/main/resources/`。届时把已验证的构建命令补到本指南。本机试验产物放在 `.tmp/`，构建和测试所需的正式输入应能从干净检出取得。
+根目录是 Gradle / Fabric Loom 工程。[SceptreMod.java](../../src/main/java/sceptre/SceptreMod.java) 在通用入口注册物品。[客户端物品定义](../../src/main/resources/assets/sceptre/items/sceptre.json) 指向[游戏模型](../../src/main/resources/assets/sceptre/models/item/sceptre.json)。修改造型或展示变换时，在 [Blockbench 源模型](../../models/sceptre/sceptre.bbmodel) 中编辑，再将 Java 模型导出到游戏模型的位置。构建会将源模型同目录的 PNG 打包到物品纹理目录。
+
+## 构建和试用
+
+使用支持 Java 25 编译目标的 JDK，从仓库根目录运行 Gradle Wrapper。以 Linux 或 macOS 的终端为例：
+
+```sh
+./gradlew build
+```
+
+Windows 使用 `gradlew.bat build`。首次构建需要联网下载 Gradle 和依赖。构建产物位于 `build/libs/`。依赖版本见 [build.gradle](../../build.gradle)。
+
+将 Mod JAR 和对应 Minecraft 版本的 Fabric API 安装到目标 Fabric 实例的 `mods/` 目录。启动游戏，进入允许命令的世界，执行 `/give @s sceptre:sceptre`，选中权杖并切换视角检查握持效果。简体中文下物品名为“权杖”。
 
 ## 从任务到提交
 
