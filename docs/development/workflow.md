@@ -6,6 +6,12 @@
 
 根目录是 Gradle / Fabric Loom 工程。[SceptreMod.java](../../src/main/java/sceptre/SceptreMod.java) 在通用入口注册物品。[客户端物品定义](../../src/main/resources/assets/sceptre/items/sceptre.json) 指向[游戏模型](../../src/main/resources/assets/sceptre/models/item/sceptre.json)。修改造型或展示变换时，在 [Blockbench 源模型](../../models/sceptre/sceptre.bbmodel) 中编辑，再将 Java 模型导出到游戏模型的位置。构建会将源模型同目录的 PNG 打包到物品纹理目录。
 
+## 获取权杖
+
+创造模式的“战斗用品”通过 Fabric 的标签页事件把一根空权杖插入重锤之后，创造搜索也可找到它。其他模组可以继续调整该页顺序。权杖使用与三叉戟相同的稀有度 `RARE`。
+
+在工作台任意一列自上而下放置下界之星、木棍、木棍，其余格子留空，可合成一根空权杖。[合成配方](../../src/main/resources/data/sceptre/recipe/sceptre.json) 使用标准有序合成，[配方解锁进度](../../src/main/resources/data/sceptre/advancement/recipes/combat/sceptre.json) 在玩家获得下界之星时将它加入配方书。
+
 ## 石头装卸
 
 主手持空杖，副手拿普通石头，按使用键装入一个。箱子、村民等先按原版顺序处理交互；对空气使用最容易测试。副手拿其他方块时，轮到空杖处理的使用动作会安静结束。石头装入后显示在杖头。在游戏世界中，一只手拿已装填的权杖、另一只手腾空，按已绑定的换手键即可卸下到空手。如果副手还有剩余石头，两手都有物品，按键会正常交换。
