@@ -11,6 +11,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStackTemplate;
@@ -19,6 +21,12 @@ import net.minecraft.world.item.Rarity;
 
 public final class SceptreMod implements ModInitializer {
     static final DataComponentType<ItemStackTemplate> SOCKET = registerItemReference("socket", "item.sceptre.sceptre.contents");
+    static final DataComponentType<ItemStackTemplate> APPEARANCE = registerItemReference("appearance", "item.sceptre.magic_projectile.appearance");
+    private static final Identifier PROJECTILE_ID = Identifier.fromNamespaceAndPath("sceptre", "magic_projectile");
+    private static final ResourceKey<EntityType<?>> PROJECTILE_KEY = ResourceKey.create(Registries.ENTITY_TYPE, PROJECTILE_ID);
+    public static final EntityType<MagicProjectile> MAGIC_PROJECTILE_TYPE = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE, PROJECTILE_KEY, EntityType.Builder.<MagicProjectile>of(MagicProjectile::new, MobCategory.MISC)
+                    .noLootTable().sized(0.25F, 0.25F).clientTrackingRange(4).updateInterval(10).build(PROJECTILE_KEY));
 
     private static DataComponentType<ItemStackTemplate> registerItemReference(String path, String tooltipKey) {
         var type = DataComponentType.<ItemStackTemplate>builder()
@@ -38,7 +46,13 @@ public final class SceptreMod implements ModInitializer {
         var key = ResourceKey.create(Registries.ITEM, id);
         var properties = new Item.Properties().setId(key).stacksTo(1).rarity(Rarity.RARE);
         var sceptre = Registry.register(BuiltInRegistries.ITEM, key, new SceptreItem(properties));
+        var projectileKey = ResourceKey.create(Registries.ITEM, PROJECTILE_ID);
+        var projectile = Registry.register(BuiltInRegistries.ITEM, projectileKey,
+                new MagicProjectileItem(new Item.Properties().setId(projectileKey)));
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT)
-                .register(output -> output.insertAfter(Items.MACE, sceptre));
+                .register(output -> {
+                    output.insertAfter(Items.MACE, sceptre);
+                    output.insertAfter(Items.WIND_CHARGE, projectile);
+                });
     }
 }

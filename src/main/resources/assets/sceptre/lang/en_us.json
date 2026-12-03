@@ -1,4 +1,7 @@
 {
   "item.sceptre.sceptre": "Sceptre",
-  "item.sceptre.sceptre.contents": "Contents: %s"
+  "item.sceptre.sceptre.contents": "Contents: %s",
+  "item.sceptre.magic_projectile": "Magic Projectile",
+  "item.sceptre.magic_projectile.appearance": "Appearance: %s",
+  "entity.sceptre.magic_projectile": "Magic Projectile"
 }

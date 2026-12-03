@@ -1,6 +1,6 @@
 # 开发流程
 
-本项目面向 Minecraft Java Edition 26.3 和 Fabric Loader 0.20.1。Mod 的目标是让玩家在权杖上装入不同方块并获得对应效果。当前版本提供可装卸普通石头的权杖。
+本项目面向 Minecraft Java Edition 26.3 和 Fabric Loader 0.20.1。Mod 的目标是让玩家在权杖上装入不同方块并获得对应效果。当前版本提供可装卸普通石头的权杖，以及可单独投掷的魔法弹射物。
 
 ## 工程布局
 
@@ -23,6 +23,16 @@
 空杖的主手面板与石镐一致，攻击伤害为 3，攻击速度为 1.2。装入普通石头后，攻击伤害变为 6，攻击速度仍为 1.2。卸下后恢复空杖数值，放在副手时不提供这两项加成。
 
 [SceptreItem.java](../../src/main/java/sceptre/SceptreItem.java) 根据当前权杖保存的石头选择属性。装备计算和物品提示使用同一组主手修饰符，旧权杖读取已有装填状态即可得到对应数值。
+
+## 魔法弹射物
+
+在创造模式“战斗用品”中从风弹后面取出魔法弹射物。默认外形为石头，普通稀有度，每叠最多 16 个。物品栏和手持模型带有附魔光效，投出后显示外形物品本身。使用键投出一个，初速、散布和重力与雪球相同。命中造成 1 点基础伤害，碰撞后消失。投掷后的白色冷却遮罩持续 10 游戏刻（通常为 0.5 秒），不同外形共用这项冷却。
+
+每一叠物品通过组件 `sceptre:appearance` 保存外形物品。[投掷物品](../../src/main/java/sceptre/MagicProjectileItem.java)在使用时把外形交给[实体](../../src/main/java/sceptre/MagicProjectile.java)，[物品模型](../../src/main/java/sceptre/client/AppearanceModel.java)读取同一组件绘制图标。在允许命令的世界中，运行以下命令可取得四个苹果外形的弹射物。
+
+```mcfunction
+/give @s sceptre:magic_projectile[sceptre:appearance={id:"minecraft:apple"}] 4
+```
 
 ## 调整第三人称握姿
 

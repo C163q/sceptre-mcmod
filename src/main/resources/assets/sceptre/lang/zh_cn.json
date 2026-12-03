@@ -1,4 +1,7 @@
 {
   "item.sceptre.sceptre": "权杖",
-  "item.sceptre.sceptre.contents": "装填物：%s"
+  "item.sceptre.sceptre.contents": "装填物：%s",
+  "item.sceptre.magic_projectile": "魔法弹射物",
+  "item.sceptre.magic_projectile.appearance": "外形：%s",
+  "entity.sceptre.magic_projectile": "魔法弹射物"
 }
