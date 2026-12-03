@@ -6,45 +6,14 @@
 
 根目录是 Gradle / Fabric Loom 工程。[SceptreMod.java](../../src/main/java/sceptre/SceptreMod.java) 在通用入口注册物品。[客户端物品定义](../../src/main/resources/assets/sceptre/items/sceptre.json) 指向[游戏模型](../../src/main/resources/assets/sceptre/models/item/sceptre.json)。修改造型或展示变换时，在 [Blockbench 源模型](../../models/sceptre/sceptre.bbmodel) 中编辑，再将 Java 模型导出到游戏模型的位置。构建会将源模型同目录的 PNG 打包到物品纹理目录。
 
-## 获取权杖
+## 权杖与魔法弹射物
 
-创造模式的“战斗用品”通过 Fabric 的标签页事件把一根空权杖插入重锤之后，创造搜索也可找到它。其他模组可以继续调整该页顺序。权杖使用与三叉戟相同的稀有度 `RARE`。
+获取方式、操作、主手面板和特性数值统一维护在[玩家指南](../player/guide.md)。改动物品的使用方式、装填效果或特性时，同步核对指南中的数据和示例命令。
 
-在工作台任意一列自上而下放置下界之星、木棍、木棍，其余格子留空，可合成一根空权杖。[合成配方](../../src/main/resources/data/sceptre/recipe/sceptre.json) 使用标准有序合成，[配方解锁进度](../../src/main/resources/data/sceptre/advancement/recipes/combat/sceptre.json) 在玩家获得下界之星时将它加入配方书。
-
-## 石头装卸
-
-主手持空杖，副手拿普通石头，按使用键装入一个。箱子、村民等先按原版顺序处理交互；对空气使用最容易测试。副手拿其他方块时，轮到空杖处理的使用动作会安静结束。石头装入后显示在杖头，物品提示显示装填物的名称，包含玩家起的名字。在游戏世界中，一只手拿已装填的权杖、另一只手腾空，按已绑定的换手键即可卸下到空手。如果副手还有剩余石头，两手都有物品，按键会正常交换。
-
-[SceptreItem.java](../../src/main/java/sceptre/SceptreItem.java) 在服务端转移物品，以组件 `sceptre:socket` 保存一个带原物品数据的石头。[换手处理](../../src/main/java/sceptre/mixin/SwapHandMixin.java) 复用原版换手动作。客户端物品定义根据同一组件决定是否叠加[石头模型](../../src/main/resources/assets/sceptre/models/item/socket_stone.json)。石头模型继承杖体的展示变换，改变握姿时两个部分一起移动。
-
-## 主手战斗属性
-
-空杖的主手面板与石镐一致，攻击伤害为 3，攻击速度为 1.2。装入普通石头后，攻击伤害变为 6，攻击速度仍为 1.2。卸下后恢复空杖数值，放在副手时不提供这两项加成。
-
-[SceptreItem.java](../../src/main/java/sceptre/SceptreItem.java) 根据当前权杖保存的石头选择属性。装备计算和物品提示使用同一组主手修饰符，旧权杖读取已有装填状态即可得到对应数值。
-
-## 魔法弹射物
-
-在创造模式“战斗用品”中从风弹后面取出魔法弹射物。默认外形为石头，普通稀有度，每叠最多 16 个。物品栏和手持模型带有附魔光效，投出后显示外形物品本身。使用键投出一个，初速、散布和重力与雪球相同。无属性时命中造成 1 点基础伤害，碰撞后消失。投掷后的白色冷却遮罩持续 10 游戏刻（通常为 0.5 秒），不同外形共用这项冷却。
-
-每一叠物品通过组件 `sceptre:appearance` 保存外形物品。[投掷物品](../../src/main/java/sceptre/MagicProjectileItem.java)在使用时把外形交给[实体](../../src/main/java/sceptre/MagicProjectile.java)，[物品模型](../../src/main/java/sceptre/client/AppearanceModel.java)读取同一组件绘制图标。在允许命令的世界中，运行以下命令可取得四个苹果外形的弹射物。
-
-```mcfunction
-/give @s sceptre:magic_projectile[sceptre:appearance={id:"minecraft:apple"}] 4
-```
-
-### 力量与属性等级
-
-每叠弹射物的 `sceptre:traits` 组件保存属性等级。下面的命令给予默认石头外形的力量 5 弹射物。
-
-```mcfunction
-/give @s sceptre:magic_projectile[sceptre:traits={power:5}]
-```
-
-“力量”每级增减 0.5 点基础伤害，最低为 0。力量 5 为 3.5 点，力量 -1 为 0.5 点，力量 -2 及以下为 0 点，仍可触发普通受击击退。创造页的默认物品没有属性。外形行下方按十进制显示非零等级。有利效果沿用附魔书的灰色，不利效果用诅咒的红色。飞行实体保存投掷时的属性。
-
-添加属性时，在[属性定义](../../src/main/java/sceptre/ProjectileTraits.java)中指定名称及正等级是否有利，并补齐语言资源。击退机制及原版冲击 I 的对照数值见[26.3 实测记录](../research/2026-12-03-projectile-knockback.md)。
+- **获取与注册。** [通用入口](../../src/main/java/sceptre/SceptreMod.java)注册数据组件、物品与实体，并通过 Fabric 创造标签页事件指定两件物品的插入位置。其他模组可以继续调整顺序。权杖采用[有序合成配方](../../src/main/resources/data/sceptre/recipe/sceptre.json)，[解锁进度](../../src/main/resources/data/sceptre/advancement/recipes/combat/sceptre.json)在获得下界之星时将配方加入配方书。
+- **石头装卸与战斗属性。** [SceptreItem.java](../../src/main/java/sceptre/SceptreItem.java)在服务端转移物品，以组件 `sceptre:socket` 保留装填物数据。装备计算和物品提示按装填状态选择同一组主手修饰符。[换手处理](../../src/main/java/sceptre/mixin/SwapHandMixin.java)复用原版换手动作。客户端物品定义根据同一组件叠加[石头模型](../../src/main/resources/assets/sceptre/models/item/socket_stone.json)，继承杖体的展示变换。
+- **投掷与显示。** [投掷物品](../../src/main/java/sceptre/MagicProjectileItem.java)将组件 `sceptre:appearance` 保存的外形交给[飞行实体](../../src/main/java/sceptre/MagicProjectile.java)。[物品模型](../../src/main/java/sceptre/client/AppearanceModel.java)用同一外形绘制图标。初速与散布的计算顺序见[26.3 投掷记录](../research/2026-12-03-projectile-launch.md)。
+- **弹射物特性。** 在[特性定义](../../src/main/java/sceptre/ProjectileTraits.java)中指定名称及正等级是否有利，并补齐语言资源。`sceptre:traits` 随物品保存，实体在投出时读取并保存快照。力量参与命中伤害计算。[冲击处理](../../src/main/java/sceptre/mixin/ProjectileKnockbackMixin.java)在原版实际施加击退时调整速度，沿用其方向、击退抗性和受击条件。原版冲击附魔的对照数值见[26.3 击退记录](../research/2026-12-03-projectile-knockback.md)。
 
 ## 调整第三人称握姿
 
