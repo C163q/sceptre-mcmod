@@ -627,24 +627,24 @@
   ],
   "display": {
     "thirdperson_righthand": {
-      "rotation": [85, 172, 7],
-      "translation": [0, 1.5, 3.5],
-      "scale": [0.92, 0.92, 0.92]
+      "rotation": [80, 160, 22],
+      "translation": [1.7, 1.5, 7],
+      "scale": [0.99, 0.99, 0.99]
     },
     "thirdperson_lefthand": {
-      "rotation": [85, 172, 7],
-      "translation": [0, 1.5, 3.5],
-      "scale": [0.92, 0.92, 0.92]
+      "rotation": [80, 160, 22],
+      "translation": [1.7, 1.5, 7],
+      "scale": [0.99, 0.99, 0.99]
     },
     "firstperson_righthand": {
-      "rotation": [0, -16, 8],
-      "translation": [-0.75, 1, -1.5],
-      "scale": [0.55, 0.55, 0.55]
+      "rotation": [0, 170, 8],
+      "translation": [1.85, 3.6, -2],
+      "scale": [0.74, 0.74, 0.74]
     },
     "firstperson_lefthand": {
-      "rotation": [0, -16, 8],
-      "translation": [-0.75, 1, -1.5],
-      "scale": [0.55, 0.55, 0.55]
+      "rotation": [0, 170, 8],
+      "translation": [1.85, 3.6, -2],
+      "scale": [0.74, 0.74, 0.74]
     },
     "ground": {
       "rotation": [0, 0, -14],
