@@ -5,5 +5,7 @@
   "item.sceptre.magic_projectile.appearance": "外形：%s",
   "entity.sceptre.magic_projectile": "魔法弹射物",
   "trait.sceptre.power": "力量 %s",
-  "trait.sceptre.punch": "冲击 %s"
+  "trait.sceptre.punch": "冲击 %s",
+  "trait.sceptre.propulsion": "动力 %s",
+  "trait.sceptre.precision": "精准 %s"
 }

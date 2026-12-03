@@ -5,5 +5,7 @@
   "item.sceptre.magic_projectile.appearance": "Appearance: %s",
   "entity.sceptre.magic_projectile": "Magic Projectile",
   "trait.sceptre.power": "Power %s",
-  "trait.sceptre.punch": "Punch %s"
+  "trait.sceptre.punch": "Punch %s",
+  "trait.sceptre.propulsion": "Propulsion %s",
+  "trait.sceptre.precision": "Precision %s"
 }

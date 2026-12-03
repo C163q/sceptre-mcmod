@@ -12,7 +12,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.SnowballItem;
 import net.minecraft.world.level.Level;
 
 public final class MagicProjectileItem extends Item {
@@ -32,8 +31,9 @@ public final class MagicProjectileItem extends Item {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SNOWBALL_THROW,
                 SoundSource.NEUTRAL, 0.5F, 0.4F / (level.getRandom().nextFloat() * 0.4F + 0.8F));
         if (level instanceof ServerLevel server) {
+            var traits = stack.getOrDefault(SceptreMod.TRAITS, ProjectileTraits.EMPTY);
             Projectile.spawnProjectileFromRotation(MagicProjectile::new, server, stack, player,
-                    0.0F, SnowballItem.PROJECTILE_SHOOT_POWER, 1.0F);
+                    0.0F, traits.launchSpeed(), traits.launchSpread());
         }
         player.awardStat(Stats.ITEM_USED.get(this));
         stack.consume(1, player);
