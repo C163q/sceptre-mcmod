@@ -4,12 +4,16 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.level.Level;
 
 public final class SceptreItem extends Item {
@@ -18,8 +22,29 @@ public final class SceptreItem extends Item {
             .networkSynchronized(ItemStackTemplate.STREAM_CODEC)
             .build();
 
+    // The player's base damage is 1 and base attack speed is 4.
+    private static final ItemAttributeModifiers EMPTY_ATTRIBUTES = combatAttributes(2);
+    private static final ItemAttributeModifiers STONE_ATTRIBUTES = combatAttributes(5);
+
+    private static ItemAttributeModifiers combatAttributes(double damageBonus) {
+        return ItemAttributeModifiers.builder()
+                .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_ID, damageBonus,
+                        AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ATTACK_SPEED, new AttributeModifier(BASE_ATTACK_SPEED_ID, -2.8,
+                        AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
+                .build();
+    }
+
+    public static ItemAttributeModifiers modifiersFor(ItemStack stack, ItemAttributeModifiers original) {
+        var stored = stack.get(SOCKET);
+        if (stored != null && stored.item().value() == Items.STONE && original.equals(EMPTY_ATTRIBUTES)) {
+            return STONE_ATTRIBUTES;
+        }
+        return original;
+    }
+
     public SceptreItem(Properties properties) {
-        super(properties);
+        super(properties.attributes(EMPTY_ATTRIBUTES));
     }
 
     @Override

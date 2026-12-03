@@ -12,6 +12,12 @@
 
 [SceptreItem.java](../../src/main/java/sceptre/SceptreItem.java) 在服务端转移物品，以组件 `sceptre:socket` 保存一个带原物品数据的石头。[换手处理](../../src/main/java/sceptre/mixin/SwapHandMixin.java) 复用原版换手动作。客户端物品定义根据同一组件决定是否叠加[石头模型](../../src/main/resources/assets/sceptre/models/item/socket_stone.json)。石头模型继承杖体的展示变换，改变握姿时两个部分一起移动。
 
+## 主手战斗属性
+
+空杖的主手面板与石镐一致，攻击伤害为 3，攻击速度为 1.2。装入普通石头后，攻击伤害变为 6，攻击速度仍为 1.2。卸下后恢复空杖数值，放在副手时不提供这两项加成。
+
+[SceptreItem.java](../../src/main/java/sceptre/SceptreItem.java) 根据当前权杖保存的石头选择属性。装备计算和物品提示使用同一组主手修饰符，旧权杖读取已有装填状态即可得到对应数值。
+
 ## 调整第三人称握姿
 
 以握点为原点，+X 沿手臂从肩指向手，+Y 垂直于手臂表面并指向铁剑剑尖所在的一侧，+Z 从身体指向持杖手外侧。坐标随手臂运动。右手持杖时这三个方向构成右手系，左手持杖时按身体左右镜像。
