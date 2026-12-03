@@ -1,2 +1,5 @@
 /docs/local.md
 /.tmp/
+/.gradle/
+/build/
+/run/

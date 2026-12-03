@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "sceptre",
+  "version": "${version}",
+  "name": "Sceptre",
+  "description": "A golden sceptre with an open block socket.",
+  "license": "Apache-2.0",
+  "environment": "*",
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
