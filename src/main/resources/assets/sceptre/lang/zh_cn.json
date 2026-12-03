@@ -3,5 +3,6 @@
   "item.sceptre.sceptre.contents": "装填物：%s",
   "item.sceptre.magic_projectile": "魔法弹射物",
   "item.sceptre.magic_projectile.appearance": "外形：%s",
-  "entity.sceptre.magic_projectile": "魔法弹射物"
+  "entity.sceptre.magic_projectile": "魔法弹射物",
+  "trait.sceptre.power": "力量 %s"
 }

@@ -26,13 +26,25 @@
 
 ## 魔法弹射物
 
-在创造模式“战斗用品”中从风弹后面取出魔法弹射物。默认外形为石头，普通稀有度，每叠最多 16 个。物品栏和手持模型带有附魔光效，投出后显示外形物品本身。使用键投出一个，初速、散布和重力与雪球相同。命中造成 1 点基础伤害，碰撞后消失。投掷后的白色冷却遮罩持续 10 游戏刻（通常为 0.5 秒），不同外形共用这项冷却。
+在创造模式“战斗用品”中从风弹后面取出魔法弹射物。默认外形为石头，普通稀有度，每叠最多 16 个。物品栏和手持模型带有附魔光效，投出后显示外形物品本身。使用键投出一个，初速、散布和重力与雪球相同。无属性时命中造成 1 点基础伤害，碰撞后消失。投掷后的白色冷却遮罩持续 10 游戏刻（通常为 0.5 秒），不同外形共用这项冷却。
 
 每一叠物品通过组件 `sceptre:appearance` 保存外形物品。[投掷物品](../../src/main/java/sceptre/MagicProjectileItem.java)在使用时把外形交给[实体](../../src/main/java/sceptre/MagicProjectile.java)，[物品模型](../../src/main/java/sceptre/client/AppearanceModel.java)读取同一组件绘制图标。在允许命令的世界中，运行以下命令可取得四个苹果外形的弹射物。
 
 ```mcfunction
 /give @s sceptre:magic_projectile[sceptre:appearance={id:"minecraft:apple"}] 4
 ```
+
+### 力量与属性等级
+
+每叠弹射物的 `sceptre:traits` 组件保存属性等级。下面的命令给予默认石头外形的力量 5 弹射物。
+
+```mcfunction
+/give @s sceptre:magic_projectile[sceptre:traits={power:5}]
+```
+
+“力量”每级增减 0.5 点基础伤害，最低为 0。力量 5 为 3.5 点，力量 -1 为 0.5 点，力量 -2 及以下为 0 点，仍可触发普通受击击退。创造页的默认物品没有属性。外形行下方按十进制显示非零等级。有利效果沿用附魔书的灰色，不利效果用诅咒的红色。飞行实体保存投掷时的属性。
+
+添加属性时，在[属性定义](../../src/main/java/sceptre/ProjectileTraits.java)中指定名称及正等级是否有利，并补齐语言资源。击退机制及原版冲击 I 的对照数值见[26.3 实测记录](../research/2026-12-03-projectile-knockback.md)。
 
 ## 调整第三人称握姿
 

@@ -22,6 +22,9 @@ import net.minecraft.world.item.Rarity;
 public final class SceptreMod implements ModInitializer {
     static final DataComponentType<ItemStackTemplate> SOCKET = registerItemReference("socket", "item.sceptre.sceptre.contents");
     static final DataComponentType<ItemStackTemplate> APPEARANCE = registerItemReference("appearance", "item.sceptre.magic_projectile.appearance");
+    static final DataComponentType<ProjectileTraits> TRAITS = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
+            Identifier.fromNamespaceAndPath("sceptre", "traits"),
+            DataComponentType.<ProjectileTraits>builder().persistent(ProjectileTraits.CODEC).build());
     private static final Identifier PROJECTILE_ID = Identifier.fromNamespaceAndPath("sceptre", "magic_projectile");
     private static final ResourceKey<EntityType<?>> PROJECTILE_KEY = ResourceKey.create(Registries.ENTITY_TYPE, PROJECTILE_ID);
     public static final EntityType<MagicProjectile> MAGIC_PROJECTILE_TYPE = Registry.register(
@@ -42,6 +45,7 @@ public final class SceptreMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        ItemComponentTooltipProviderRegistry.addAfter(APPEARANCE, TRAITS);
         var id = Identifier.fromNamespaceAndPath("sceptre", "sceptre");
         var key = ResourceKey.create(Registries.ITEM, id);
         var properties = new Item.Properties().setId(key).stacksTo(1).rarity(Rarity.RARE);
