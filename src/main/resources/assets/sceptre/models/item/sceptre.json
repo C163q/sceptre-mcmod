@@ -628,12 +628,12 @@
   "display": {
     "thirdperson_righthand": {
       "rotation": [30.0, 165.0, 0],
-      "translation": [0, 3.144191, 4.97],
+      "translation": [0, 3.144191, 3.97],
       "scale": [0.99, 0.99, 0.99]
     },
     "thirdperson_lefthand": {
       "rotation": [30.0, -15.0, 0],
-      "translation": [0, 3.144191, 4.97],
+      "translation": [0, 3.144191, 3.97],
       "scale": [0.99, 0.99, 0.99]
     },
     "firstperson_righthand": {
