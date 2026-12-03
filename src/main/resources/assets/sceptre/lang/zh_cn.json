@@ -1,3 +1,4 @@
 {
-  "item.sceptre.sceptre": "权杖"
+  "item.sceptre.sceptre": "权杖",
+  "item.sceptre.sceptre.contents": "装填物：%s"
 }

@@ -1,6 +1,7 @@
 package sceptre;
 
-import net.minecraft.core.component.DataComponentType;
+import static sceptre.SceptreMod.SOCKET;
+
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -17,11 +18,6 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.level.Level;
 
 public final class SceptreItem extends Item {
-    static final DataComponentType<ItemStackTemplate> SOCKET = DataComponentType.<ItemStackTemplate>builder()
-            .persistent(ItemStackTemplate.CODEC)
-            .networkSynchronized(ItemStackTemplate.STREAM_CODEC)
-            .build();
-
     // The player's base damage is 1 and base attack speed is 4.
     private static final ItemAttributeModifiers EMPTY_ATTRIBUTES = combatAttributes(2);
     private static final ItemAttributeModifiers STONE_ATTRIBUTES = combatAttributes(5);

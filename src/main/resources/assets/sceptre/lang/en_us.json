@@ -1,3 +1,4 @@
 {
-  "item.sceptre.sceptre": "Sceptre"
+  "item.sceptre.sceptre": "Sceptre",
+  "item.sceptre.sceptre.contents": "Contents: %s"
 }
