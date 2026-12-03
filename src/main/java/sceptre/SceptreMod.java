@@ -1,0 +1,19 @@
+package sceptre;
+
+import net.fabricmc.api.ModInitializer;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.Item;
+
+public final class SceptreMod implements ModInitializer {
+    @Override
+    public void onInitialize() {
+        var id = Identifier.fromNamespaceAndPath("sceptre", "sceptre");
+        var key = ResourceKey.create(Registries.ITEM, id);
+        var properties = new Item.Properties().setId(key).stacksTo(1);
+        Registry.register(BuiltInRegistries.ITEM, key, new Item(properties));
+    }
+}

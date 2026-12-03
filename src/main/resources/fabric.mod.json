@@ -6,6 +6,9 @@
   "description": "A golden sceptre with an open block socket.",
   "license": "Apache-2.0",
   "environment": "*",
+  "entrypoints": {
+    "main": ["sceptre.SceptreMod"]
+  },
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "26.3",
