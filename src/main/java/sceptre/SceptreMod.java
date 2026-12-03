@@ -49,10 +49,10 @@ public final class SceptreMod implements ModInitializer {
         var id = Identifier.fromNamespaceAndPath("sceptre", "sceptre");
         var key = ResourceKey.create(Registries.ITEM, id);
         var properties = new Item.Properties().setId(key).stacksTo(1).rarity(Rarity.RARE);
-        var sceptre = Registry.register(BuiltInRegistries.ITEM, key, new SceptreItem(properties));
         var projectileKey = ResourceKey.create(Registries.ITEM, PROJECTILE_ID);
         var projectile = Registry.register(BuiltInRegistries.ITEM, projectileKey,
                 new MagicProjectileItem(new Item.Properties().setId(projectileKey)));
+        var sceptre = Registry.register(BuiltInRegistries.ITEM, key, new SceptreItem(properties, projectile));
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT)
                 .register(output -> {
                     output.insertAfter(Items.MACE, sceptre);

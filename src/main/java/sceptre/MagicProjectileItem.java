@@ -25,9 +25,7 @@ public final class MagicProjectileItem extends Item {
         return stack.getOrDefault(SceptreMod.APPEARANCE, STONE).create();
     }
 
-    @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        ItemStack stack = player.getItemInHand(hand);
+    static void launch(Level level, Player player, ItemStack stack) {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SNOWBALL_THROW,
                 SoundSource.NEUTRAL, 0.5F, 0.4F / (level.getRandom().nextFloat() * 0.4F + 0.8F));
         if (level instanceof ServerLevel server) {
@@ -35,6 +33,12 @@ public final class MagicProjectileItem extends Item {
             Projectile.spawnProjectileFromRotation(MagicProjectile::new, server, stack, player,
                     0.0F, traits.launchSpeed(), traits.launchSpread());
         }
+    }
+
+    @Override
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        launch(level, player, stack);
         player.awardStat(Stats.ITEM_USED.get(this));
         stack.consume(1, player);
         return InteractionResult.SUCCESS;

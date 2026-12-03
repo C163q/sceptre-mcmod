@@ -2,7 +2,9 @@ package sceptre;
 
 import static sceptre.SceptreMod.SOCKET;
 
+import java.util.Map;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlotGroup;
@@ -18,6 +20,13 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.level.Level;
 
 public final class SceptreItem extends Item {
+    private record Shot(ProjectileTraits traits, int cooldownTicks) {}
+
+    private static final ProjectileTraits STONE_TRAITS = new ProjectileTraits(Map.of(
+            ProjectileTraits.Trait.PROPULSION, -2, ProjectileTraits.Trait.POWER, 2, ProjectileTraits.Trait.PUNCH, 2));
+    private static final Map<Item, Shot> SHOTS = Map.of(Items.STONE, new Shot(STONE_TRAITS, 10));
+    private final MagicProjectileItem projectileItem;
+
     // The player's base damage is 1 and base attack speed is 4.
     private static final ItemAttributeModifiers EMPTY_ATTRIBUTES = combatAttributes(2);
     private static final ItemAttributeModifiers STONE_ATTRIBUTES = combatAttributes(5);
@@ -39,15 +48,30 @@ public final class SceptreItem extends Item {
         return original;
     }
 
-    public SceptreItem(Properties properties) {
+    public SceptreItem(Properties properties, MagicProjectileItem projectileItem) {
         super(properties.attributes(EMPTY_ATTRIBUTES));
+        this.projectileItem = projectileItem;
     }
 
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        if (hand != InteractionHand.MAIN_HAND || player.isSpectator()) return InteractionResult.PASS;
-        ItemStack sceptre = player.getMainHandItem();
-        if (sceptre.has(SOCKET)) return InteractionResult.CONSUME;
+        if (player.isSpectator()) return InteractionResult.PASS;
+        ItemStack sceptre = player.getItemInHand(hand);
+        var stored = sceptre.get(SOCKET);
+        if (stored != null) {
+            Item block = stored.item().value();
+            var shot = SHOTS.get(block);
+            if (shot == null) return InteractionResult.CONSUME;
+
+            var projectile = projectileItem.getDefaultInstance();
+            projectile.set(SceptreMod.APPEARANCE, new ItemStackTemplate(block));
+            projectile.set(SceptreMod.TRAITS, shot.traits());
+            MagicProjectileItem.launch(level, player, projectile);
+            player.getCooldowns().addCooldown(sceptre, shot.cooldownTicks());
+            player.awardStat(Stats.ITEM_USED.get(this));
+            return InteractionResult.SUCCESS;
+        }
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
 
         ItemStack source = player.getOffhandItem();
         if (source.getItem() != Items.STONE) {
