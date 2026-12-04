@@ -58,8 +58,8 @@ record ProjectileTraits(Map<Trait, Integer> levels) implements TooltipProvider {
 
     float launchSpread() {
         int level = levels.getOrDefault(Trait.PRECISION, 0);
-        // The negative branch approaches 4 with the same slope at zero as the positive branch.
-        if (level < 0) return (float) (4.0 - 3.0 * Math.pow(2.0, level / 15.0));
+        // A spread near 55 gives a typical launch angle around 26 degrees at precision -256.
+        if (level < 0) return (float) (1.0 - 55.0 * Math.expm1(level / 64.0));
         return (float) Math.pow(2.0, level / -5.0);
     }
 

@@ -68,6 +68,13 @@ public final class MagicProjectile extends ThrowableItemProjectile {
         }
     }
 
+    @Override
+    public Vec3 getMovementToShoot(double x, double y, double z, float speed, float spread) {
+        if (spread <= 1.0F) return super.getMovementToShoot(x, y, z, speed, spread);
+        // Sample a unit-speed throw so wide spread changes direction at any propulsion level.
+        return super.getMovementToShoot(x, y, z, 1.0F, spread).normalize().scale(speed);
+    }
+
     public Vec3 adjustKnockback(Vec3 previous, Vec3 vanilla, Vec3 opposingImpulse) {
         int punch = traits.levels().getOrDefault(ProjectileTraits.Trait.PUNCH, 0);
         if (punch == 0) return vanilla;
