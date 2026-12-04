@@ -1,7 +1,14 @@
 package sceptre;
 
+import java.util.List;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ItemParticleOption;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -10,6 +17,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -18,6 +26,10 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 public final class MagicProjectile extends ThrowableItemProjectile {
+    private static final EntityDataAccessor<List<ParticleOptions>> POTION_TRAIL =
+            SynchedEntityData.defineId(MagicProjectile.class, EntityDataSerializers.PARTICLES);
+    private PotionContents potion = PotionContents.EMPTY;
+    private float potionDurationScale = 1.0F;
     private ProjectileTraits traits = ProjectileTraits.EMPTY;
 
     MagicProjectile(EntityType<? extends MagicProjectile> type, Level level) {
@@ -27,6 +39,33 @@ public final class MagicProjectile extends ThrowableItemProjectile {
     MagicProjectile(ServerLevel level, LivingEntity owner, ItemStack stack) {
         super(SceptreMod.MAGIC_PROJECTILE_TYPE, owner, level, MagicProjectileItem.appearanceOf(stack));
         traits = stack.getOrDefault(SceptreMod.TRAITS, ProjectileTraits.EMPTY);
+        potionDurationScale = stack.getOrDefault(DataComponents.POTION_DURATION_SCALE, 1.0F);
+        setPotion(stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY));
+    }
+
+    private void setPotion(PotionContents contents) {
+        potion = contents;
+        entityData.set(POTION_TRAIL, contents.hasEffects()
+                ? List.of(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, contents.getColor()))
+                : List.of());
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(POTION_TRAIL, List.of());
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide()) {
+            for (var particle : entityData.get(POTION_TRAIL)) {
+                for (int i = 0; i < 2; i++) {
+                    level().addParticle(particle, getRandomX(0.5), getRandomY(), getRandomZ(0.5), 0, 0, 0);
+                }
+            }
+        }
     }
 
     public Vec3 adjustKnockback(Vec3 previous, Vec3 vanilla, Vec3 opposingImpulse) {
@@ -49,12 +88,18 @@ public final class MagicProjectile extends ThrowableItemProjectile {
     protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
         if (!traits.levels().isEmpty()) output.store("traits", ProjectileTraits.CODEC, traits);
+        if (potion.hasEffects()) {
+            output.store("potion_contents", PotionContents.CODEC, potion);
+            output.putFloat("potion_duration_scale", potionDurationScale);
+        }
     }
 
     @Override
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
         traits = input.read("traits", ProjectileTraits.CODEC).orElse(ProjectileTraits.EMPTY);
+        potionDurationScale = input.getFloatOr("potion_duration_scale", 1.0F);
+        setPotion(input.read("potion_contents", PotionContents.CODEC).orElse(PotionContents.EMPTY));
     }
 
     @Override
@@ -66,7 +111,12 @@ public final class MagicProjectile extends ThrowableItemProjectile {
     protected void onHitEntity(EntityHitResult hit) {
         super.onHitEntity(hit);
         if (level() instanceof ServerLevel server) {
-            hit.getEntity().hurtServer(server, damageSources().thrown(this, getOwner()), traits.baseDamage());
+            var target = hit.getEntity();
+            boolean hitLanded = target.hurtServer(server, damageSources().thrown(this, getOwner()), traits.baseDamage());
+            if (hitLanded && target instanceof LivingEntity living && potion.hasEffects()) {
+                var source = getEffectSource();
+                potion.forEachEffect(effect -> living.addEffect(effect, source), potionDurationScale);
+            }
         }
     }
 

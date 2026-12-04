@@ -1,5 +1,6 @@
 package sceptre;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -18,7 +19,8 @@ public final class MagicProjectileItem extends Item {
     private static final ItemStackTemplate STONE = new ItemStackTemplate(Items.STONE);
 
     public MagicProjectileItem(Properties properties) {
-        super(properties.stacksTo(16).useCooldown(0.5F).component(SceptreMod.APPEARANCE, STONE));
+        super(properties.stacksTo(16).useCooldown(0.5F).component(SceptreMod.APPEARANCE, STONE)
+                .component(DataComponents.POTION_DURATION_SCALE, 0.125F));
     }
 
     public static ItemStack appearanceOf(ItemStack stack) {

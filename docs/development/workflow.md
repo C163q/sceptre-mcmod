@@ -15,6 +15,7 @@
 - **权杖发射与冷却。** 发射时用实际装填物的物品类型设置外形，沿用魔法弹射物的投掷路径。原版按玩家和权杖物品标识同步冷却。新增技能可在装填规则中指定自己的冷却刻数。换杖、换装填物和卸下均沿用已启动的倒计时。长按使用由原版客户端处理。
 - **投掷与显示。** [投掷物品](../../src/main/java/sceptre/MagicProjectileItem.java)将组件 `sceptre:appearance` 保存的外形交给[飞行实体](../../src/main/java/sceptre/MagicProjectile.java)。[物品模型](../../src/main/java/sceptre/client/AppearanceModel.java)用同一外形绘制图标。动力与精准分别决定传给原版投掷入口的速度和散布参数。动力等级为 L 时，基础初速为 `5 / (1 + (7/3)^(1 − L/5))`。精准等级为 P 时，非负等级的散布为 `2^(−P/5)`，负等级为 `4 − 3 × 2^(P/15)`。原版应用散布和玩家速度的顺序见[26.3 投掷记录](../research/2026-12-03-projectile-launch.md)。
 - **弹射物特性。** 在[特性定义](../../src/main/java/sceptre/ProjectileTraits.java)中指定名称及正等级是否有利，并补齐语言资源。`sceptre:traits` 随物品保存，实体在投出时读取并保存快照。力量参与命中伤害计算。[冲击处理](../../src/main/java/sceptre/mixin/ProjectileKnockbackMixin.java)在原版实际施加击退时调整速度，沿用其方向、击退抗性和受击条件。原版冲击附魔的对照数值见[26.3 击退记录](../research/2026-12-03-projectile-knockback.md)。
+- **命中药效。** [魔法弹射物实体](../../src/main/java/sceptre/MagicProjectile.java)在发射时读取原版组件 `minecraft:potion_contents` 和 `minecraft:potion_duration_scale`，与实体一起存档。命中生物时用同一倍率展开效果。服务端从药水内容取色，客户端按同步的粒子配置绘制轨迹。物品提示由原版药水组件生成，[提示处理](../../src/main/java/sceptre/mixin/ProjectileTooltipMixin.java)在魔法弹射物没有实际效果时隐藏该组件。
 
 ## 调整第三人称握姿
 
