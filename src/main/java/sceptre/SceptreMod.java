@@ -20,7 +20,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 
 public final class SceptreMod implements ModInitializer {
-    static final DataComponentType<ItemStackTemplate> SOCKET = registerItemReference("socket", "item.sceptre.sceptre.contents");
+    public static final DataComponentType<ItemStackTemplate> SOCKET = registerItemReference("socket", "item.sceptre.sceptre.contents");
     static final DataComponentType<ItemStackTemplate> APPEARANCE = registerItemReference("appearance", "item.sceptre.magic_projectile.appearance");
     static final DataComponentType<ProjectileTraits> TRAITS = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
             Identifier.fromNamespaceAndPath("sceptre", "traits"),

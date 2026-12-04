@@ -11,6 +11,7 @@ public final class SceptreClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         EntityRenderers.register(SceptreMod.MAGIC_PROJECTILE_TYPE, ThrownItemRenderer::new);
+        ItemModels.ID_MAPPER.put(Identifier.fromNamespaceAndPath("sceptre", "socket"), SocketModel.CODEC);
         ItemModels.ID_MAPPER.put(Identifier.fromNamespaceAndPath("sceptre", "appearance"), AppearanceModel.CODEC);
     }
 }

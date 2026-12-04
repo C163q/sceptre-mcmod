@@ -1,6 +1,6 @@
 # 开发流程
 
-本项目面向 Minecraft Java Edition 26.3 和 Fabric Loader 0.20.1。Mod 的目标是让玩家在权杖上装入不同方块并获得对应效果。当前版本提供可装卸普通石头的权杖，以及可单独投掷的魔法弹射物。
+本项目面向 Minecraft Java Edition 26.3 和 Fabric Loader 0.20.1。Mod 的目标是让玩家在权杖上装入不同方块并获得对应效果。当前版本提供可装卸方块的权杖，以及可单独投掷的魔法弹射物。
 
 ## 工程布局
 
@@ -11,8 +11,8 @@
 获取方式、操作、主手面板和特性数值统一维护在[玩家指南](../player/guide.md)。改动物品的使用方式、装填效果或特性时，同步核对指南中的数据和示例命令。
 
 - **获取与注册。** [通用入口](../../src/main/java/sceptre/SceptreMod.java)注册数据组件、物品与实体，并通过 Fabric 创造标签页事件指定两件物品的插入位置。其他模组可以继续调整顺序。权杖采用[有序合成配方](../../src/main/resources/data/sceptre/recipe/sceptre.json)，[解锁进度](../../src/main/resources/data/sceptre/advancement/recipes/combat/sceptre.json)在获得下界之星时将配方加入配方书。
-- **石头装卸与战斗属性。** [SceptreItem.java](../../src/main/java/sceptre/SceptreItem.java)在服务端转移物品，以组件 `sceptre:socket` 保留装填物数据。装备计算和物品提示按装填状态选择同一组主手修饰符。[换手处理](../../src/main/java/sceptre/mixin/SwapHandMixin.java)复用原版换手动作。客户端物品定义根据同一组件叠加[石头模型](../../src/main/resources/assets/sceptre/models/item/socket_stone.json)，继承杖体的展示变换。
-- **权杖发射与冷却。** [SceptreItem.java](../../src/main/java/sceptre/SceptreItem.java) 的 `SHOTS` 按装填方块指定弹射物特性和冷却刻数。发射沿用魔法弹射物的投掷路径。技能成功时调用 `player.getCooldowns().addCooldown(sceptre, shot.cooldownTicks())`，原版按玩家和权杖物品标识记录到期时间并同步遮罩。新增技能可填写自己的时长。换杖、换装填物和卸下均沿用已启动的倒计时。长按使用由原版客户端处理。
+- **装卸与近战。** [SceptreItem.java](../../src/main/java/sceptre/SceptreItem.java) 的 `loadoutFor` 按物品或方块标签选择近战修饰符、弹射物特性和技能冷却。装填、主手面板和发射共用此规则。服务端将装入的一件物品及其组件保存在 `sceptre:socket` 中，[换手处理](../../src/main/java/sceptre/mixin/SwapHandMixin.java)从中还原物品。客户端的[杖头模型](../../src/main/java/sceptre/client/SocketModel.java)将装入方块的默认状态模型缩放到杖头开口，并沿用杖体的展示变换。
+- **权杖发射与冷却。** 发射时用实际装填物的物品类型设置外形，沿用魔法弹射物的投掷路径。原版按玩家和权杖物品标识同步冷却。新增技能可在装填规则中指定自己的冷却刻数。换杖、换装填物和卸下均沿用已启动的倒计时。长按使用由原版客户端处理。
 - **投掷与显示。** [投掷物品](../../src/main/java/sceptre/MagicProjectileItem.java)将组件 `sceptre:appearance` 保存的外形交给[飞行实体](../../src/main/java/sceptre/MagicProjectile.java)。[物品模型](../../src/main/java/sceptre/client/AppearanceModel.java)用同一外形绘制图标。动力与精准分别决定传给原版投掷入口的速度和散布参数。动力等级为 L 时，基础初速为 `5 / (1 + (7/3)^(1 − L/5))`。精准等级为 P 时，非负等级的散布为 `2^(−P/5)`，负等级为 `4 − 3 × 2^(P/15)`。原版应用散布和玩家速度的顺序见[26.3 投掷记录](../research/2026-12-03-projectile-launch.md)。
 - **弹射物特性。** 在[特性定义](../../src/main/java/sceptre/ProjectileTraits.java)中指定名称及正等级是否有利，并补齐语言资源。`sceptre:traits` 随物品保存，实体在投出时读取并保存快照。力量参与命中伤害计算。[冲击处理](../../src/main/java/sceptre/mixin/ProjectileKnockbackMixin.java)在原版实际施加击退时调整速度，沿用其方向、击退抗性和受击条件。原版冲击附魔的对照数值见[26.3 击退记录](../research/2026-12-03-projectile-knockback.md)。
 

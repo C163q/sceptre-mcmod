@@ -5,6 +5,7 @@ import static sceptre.SceptreMod.SOCKET;
 import java.util.Map;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlotGroup;
@@ -20,16 +21,21 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.level.Level;
 
 public final class SceptreItem extends Item {
-    private record Shot(ProjectileTraits traits, int cooldownTicks) {}
-
-    private static final ProjectileTraits STONE_TRAITS = new ProjectileTraits(Map.of(
-            ProjectileTraits.Trait.PROPULSION, -2, ProjectileTraits.Trait.POWER, 2, ProjectileTraits.Trait.PUNCH, 2));
-    private static final Map<Item, Shot> SHOTS = Map.of(Items.STONE, new Shot(STONE_TRAITS, 10));
-    private final MagicProjectileItem projectileItem;
+    private record Loadout(ItemAttributeModifiers attributes, ProjectileTraits traits, int cooldownTicks) {}
 
     // The player's base damage is 1 and base attack speed is 4.
     private static final ItemAttributeModifiers EMPTY_ATTRIBUTES = combatAttributes(2);
-    private static final ItemAttributeModifiers STONE_ATTRIBUTES = combatAttributes(5);
+    private static final Loadout STONE = new Loadout(combatAttributes(5), new ProjectileTraits(Map.of(
+            ProjectileTraits.Trait.PROPULSION, -2, ProjectileTraits.Trait.POWER, 2, ProjectileTraits.Trait.PUNCH, 2)), 10);
+    private static final Loadout LOG = new Loadout(combatAttributes(3), new ProjectileTraits(Map.of(
+            ProjectileTraits.Trait.PROPULSION, -1, ProjectileTraits.Trait.POWER, 1, ProjectileTraits.Trait.PUNCH, 1)), 10);
+    private final MagicProjectileItem projectileItem;
+
+    private static Loadout loadoutFor(Item item) {
+        if (item == Items.STONE) return STONE;
+        if (item instanceof BlockItem block && block.getBlock().defaultBlockState().is(BlockTags.LOGS)) return LOG;
+        return null;
+    }
 
     private static ItemAttributeModifiers combatAttributes(double damageBonus) {
         return ItemAttributeModifiers.builder()
@@ -42,8 +48,9 @@ public final class SceptreItem extends Item {
 
     public static ItemAttributeModifiers modifiersFor(ItemStack stack, ItemAttributeModifiers original) {
         var stored = stack.get(SOCKET);
-        if (stored != null && stored.item().value() == Items.STONE && original.equals(EMPTY_ATTRIBUTES)) {
-            return STONE_ATTRIBUTES;
+        if (stored != null && original.equals(EMPTY_ATTRIBUTES)) {
+            var loadout = loadoutFor(stored.item().value());
+            if (loadout != null) return loadout.attributes();
         }
         return original;
     }
@@ -60,21 +67,21 @@ public final class SceptreItem extends Item {
         var stored = sceptre.get(SOCKET);
         if (stored != null) {
             Item block = stored.item().value();
-            var shot = SHOTS.get(block);
-            if (shot == null) return InteractionResult.CONSUME;
+            var loadout = loadoutFor(block);
+            if (loadout == null) return InteractionResult.CONSUME;
 
             var projectile = projectileItem.getDefaultInstance();
             projectile.set(SceptreMod.APPEARANCE, new ItemStackTemplate(block));
-            projectile.set(SceptreMod.TRAITS, shot.traits());
+            projectile.set(SceptreMod.TRAITS, loadout.traits());
             MagicProjectileItem.launch(level, player, projectile);
-            player.getCooldowns().addCooldown(sceptre, shot.cooldownTicks());
+            player.getCooldowns().addCooldown(sceptre, loadout.cooldownTicks());
             player.awardStat(Stats.ITEM_USED.get(this));
             return InteractionResult.SUCCESS;
         }
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
 
         ItemStack source = player.getOffhandItem();
-        if (source.getItem() != Items.STONE) {
+        if (loadoutFor(source.getItem()) == null) {
             // Finish this use silently so the offhand block isn't placed as a fallback.
             return source.getItem() instanceof BlockItem ? InteractionResult.CONSUME : InteractionResult.PASS;
         }

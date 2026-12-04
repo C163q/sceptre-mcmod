@@ -1,0 +1,85 @@
+package sceptre.client;
+
+import com.mojang.serialization.MapCodec;
+import java.util.ArrayList;
+import java.util.HashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.item.CuboidItemModelWrapper;
+import net.minecraft.client.renderer.item.ItemModel;
+import net.minecraft.client.renderer.item.ItemStackRenderState.FoilType;
+import net.minecraft.client.resources.model.ResolvableModel;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.geometry.ItemQuads;
+import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.Block;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
+import org.joml.Vector3fc;
+import sceptre.SceptreMod;
+
+record SocketModel() implements ItemModel.Unbaked {
+    static final MapCodec<SocketModel> CODEC = MapCodec.unit(new SocketModel());
+    private static final Identifier STAFF_MODEL = Identifier.fromNamespaceAndPath("sceptre", "item/sceptre");
+
+    @Override
+    public MapCodec<SocketModel> type() {
+        return CODEC;
+    }
+
+    @Override
+    public void resolveDependencies(ResolvableModel.Resolver resolver) {
+        resolver.markDependency(STAFF_MODEL);
+    }
+
+    @Override
+    public ItemModel bake(ItemModel.BakingContext context, Matrix4fc transformation) {
+        var displays = context.blockModelBaker().getModel(STAFF_MODEL).getTopTransforms();
+        // Fit the unit block into [5,16,5] to [11,22,11] in the staff's 1/16-block model units.
+        var socket = new Matrix4f(transformation).translate(5/16f, 1, 5/16f).scale(6/16f);
+        var meshes = new HashMap<Block, Mesh>();
+        return (state, stack, resolver, display, level, owner, seed) -> {
+            var stored = stack.get(SceptreMod.SOCKET);
+            if (stored == null || !(stored.item().value() instanceof BlockItem item)) return;
+
+            var mesh = meshes.computeIfAbsent(item.getBlock(), Mesh::from);
+            var layer = state.newLayer();
+            state.appendModelIdentityElement(mesh);
+            layer.setItemTransform(displays.getTransform(display));
+            layer.setLocalTransform(socket);
+            layer.setUsesBlockLight(true);
+            layer.setParticleMaterial(mesh.particle());
+            layer.setQuads(mesh.quads());
+            layer.setExtents(mesh::extents);
+            for (int tint : mesh.tints()) layer.tintLayers().add(tint);
+            if (stack.hasFoil()) {
+                layer.setFoilType(FoilType.STANDARD);
+                state.appendModelIdentityElement(FoilType.STANDARD);
+            }
+            if (mesh.animated() || stack.hasFoil()) state.setAnimated();
+        };
+    }
+
+    private record Mesh(ItemQuads quads, Vector3fc[] extents, int[] tints, Material.Baked particle, boolean animated) {
+        static Mesh from(Block block) {
+            var client = Minecraft.getInstance();
+            var state = block.defaultBlockState();
+            var model = client.getModelManager().getBlockStateModelSet().get(state);
+            var parts = new ArrayList<BlockStateModelPart>();
+            model.collectParts(RandomSource.create(42), parts);
+            var quads = new ArrayList<BakedQuad>();
+            for (var part : parts) {
+                quads.addAll(part.getQuads(null));
+                for (var face : Direction.values()) quads.addAll(part.getQuads(face));
+            }
+            var tints = client.getBlockColors().getTintSources(state).stream()
+                    .mapToInt(source -> source.color(state)).toArray();
+            return new Mesh(ItemQuads.split(quads), CuboidItemModelWrapper.computeExtents(quads), tints, model.particleMaterial(),
+                    model.hasMaterialFlag(BakedQuad.FLAG_ANIMATED));
+        }
+    }
+}
