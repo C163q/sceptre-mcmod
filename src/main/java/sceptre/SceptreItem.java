@@ -5,12 +5,15 @@ import static sceptre.SceptreMod.SOCKET;
 import java.util.Map;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -41,6 +44,7 @@ public final class SceptreItem extends Item {
     private static final Loadout DIRT = new Loadout(combatAttributes(3, 0.8), new ProjectileTraits(Map.of(
             ProjectileTraits.Trait.PROPULSION, -6, ProjectileTraits.Trait.PRECISION, -20, ProjectileTraits.Trait.PUNCH, -4)),
             2, slowness(0), slowness(2));
+    private static final Loadout GRASS = new Loadout(combatAttributes(0, 0.8), ProjectileTraits.EMPTY, 0);
     private final MagicProjectileItem projectileItem;
 
     private static PotionContents slowness(int amplifier) {
@@ -49,6 +53,7 @@ public final class SceptreItem extends Item {
 
     private static Loadout loadoutFor(Item item) {
         if (item == Items.STONE) return STONE;
+        if (item == Items.GRASS_BLOCK) return GRASS;
         if (item instanceof BlockItem block) {
             var state = block.getBlock().defaultBlockState();
             if (state.is(BlockTags.LOGS)) return LOG;
@@ -59,10 +64,12 @@ public final class SceptreItem extends Item {
 
     private static ItemAttributeModifiers combatAttributes(double damage, double speed) {
         // Vanilla players start with 1 attack damage and 4 attack speed.
-        return ItemAttributeModifiers.builder()
-                .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_ID, damage - 1,
-                        AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
-                .add(Attributes.ATTACK_SPEED, new AttributeModifier(BASE_ATTACK_SPEED_ID, speed - 4,
+        var modifiers = ItemAttributeModifiers.builder();
+        if (damage > 0) {
+            modifiers.add(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_ID, damage - 1,
+                    AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
+        }
+        return modifiers.add(Attributes.ATTACK_SPEED, new AttributeModifier(BASE_ATTACK_SPEED_ID, speed - 4,
                         AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
                 .build();
     }
@@ -79,6 +86,19 @@ public final class SceptreItem extends Item {
     public SceptreItem(Properties properties, MagicProjectileItem projectileItem) {
         super(properties.attributes(EMPTY_ATTRIBUTES));
         this.projectileItem = projectileItem;
+    }
+
+    public static boolean tryHealingTouch(Player player, Entity target) {
+        var stack = player.getMainHandItem();
+        if (!(stack.getItem() instanceof SceptreItem)) return false;
+        var stored = stack.get(SOCKET);
+        if (stored == null || stored.item().value() != Items.GRASS_BLOCK) return false;
+
+        if (!player.level().isClientSide() && target instanceof LivingEntity living && living.isAlive()) {
+            living.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 50), player);
+        }
+        player.resetOnlyAttackStrengthTicker();
+        return true;
     }
 
     @Override
@@ -100,6 +120,18 @@ public final class SceptreItem extends Item {
             Item block = stored.item().value();
             var loadout = loadoutFor(block);
             if (loadout == null) return InteractionResult.CONSUME;
+
+            if (loadout == GRASS) {
+                if (!level.isClientSide()) {
+                    var dirt = new ItemStackTemplate(Items.DIRT, stored.components());
+                    sceptre.set(SOCKET, dirt.withCount(stored.count()));
+                    player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1), player);
+                    level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GENERIC_EAT.value(),
+                            SoundSource.PLAYERS, 1.0F, 1.0F);
+                    player.awardStat(Stats.ITEM_USED.get(this));
+                }
+                return InteractionResult.SUCCESS;
+            }
 
             var projectile = projectileItem.getDefaultInstance();
             projectile.set(SceptreMod.APPEARANCE, new ItemStackTemplate(block));
