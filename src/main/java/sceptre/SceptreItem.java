@@ -3,12 +3,16 @@ package sceptre;
 import static sceptre.SceptreMod.SOCKET;
 
 import java.util.Map;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
@@ -17,31 +21,48 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.level.Level;
 
 public final class SceptreItem extends Item {
-    private record Loadout(ItemAttributeModifiers attributes, ProjectileTraits traits, int cooldownTicks) {}
+    private record Loadout(ItemAttributeModifiers attributes, ProjectileTraits traits, int cooldownTicks,
+                           PotionContents meleeEffects, PotionContents projectileEffects) {
+        Loadout(ItemAttributeModifiers attributes, ProjectileTraits traits, int cooldownTicks) {
+            this(attributes, traits, cooldownTicks, PotionContents.EMPTY, PotionContents.EMPTY);
+        }
+    }
 
-    // The player's base damage is 1 and base attack speed is 4.
-    private static final ItemAttributeModifiers EMPTY_ATTRIBUTES = combatAttributes(2);
-    private static final Loadout STONE = new Loadout(combatAttributes(5), new ProjectileTraits(Map.of(
+    private static final ItemAttributeModifiers EMPTY_ATTRIBUTES = combatAttributes(3, 1.2);
+    private static final Loadout STONE = new Loadout(combatAttributes(6, 1.2), new ProjectileTraits(Map.of(
             ProjectileTraits.Trait.PROPULSION, -2, ProjectileTraits.Trait.POWER, 2, ProjectileTraits.Trait.PUNCH, 2)), 10);
-    private static final Loadout LOG = new Loadout(combatAttributes(3), new ProjectileTraits(Map.of(
+    private static final Loadout LOG = new Loadout(combatAttributes(4, 1.2), new ProjectileTraits(Map.of(
             ProjectileTraits.Trait.PROPULSION, -1, ProjectileTraits.Trait.POWER, 1, ProjectileTraits.Trait.PUNCH, 1)), 10);
+    private static final Loadout DIRT = new Loadout(combatAttributes(3, 0.8), new ProjectileTraits(Map.of(
+            ProjectileTraits.Trait.PROPULSION, -6, ProjectileTraits.Trait.PRECISION, -20, ProjectileTraits.Trait.PUNCH, -4)),
+            2, slowness(0), slowness(2));
     private final MagicProjectileItem projectileItem;
+
+    private static PotionContents slowness(int amplifier) {
+        return PotionContents.EMPTY.withEffectAdded(new MobEffectInstance(MobEffects.SLOWNESS, 40, amplifier));
+    }
 
     private static Loadout loadoutFor(Item item) {
         if (item == Items.STONE) return STONE;
-        if (item instanceof BlockItem block && block.getBlock().defaultBlockState().is(BlockTags.LOGS)) return LOG;
+        if (item instanceof BlockItem block) {
+            var state = block.getBlock().defaultBlockState();
+            if (state.is(BlockTags.LOGS)) return LOG;
+            if (state.is(BlockTags.DIRT)) return DIRT;
+        }
         return null;
     }
 
-    private static ItemAttributeModifiers combatAttributes(double damageBonus) {
+    private static ItemAttributeModifiers combatAttributes(double damage, double speed) {
+        // Vanilla players start with 1 attack damage and 4 attack speed.
         return ItemAttributeModifiers.builder()
-                .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_ID, damageBonus,
+                .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_ID, damage - 1,
                         AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
-                .add(Attributes.ATTACK_SPEED, new AttributeModifier(BASE_ATTACK_SPEED_ID, -2.8,
+                .add(Attributes.ATTACK_SPEED, new AttributeModifier(BASE_ATTACK_SPEED_ID, speed - 4,
                         AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
                 .build();
     }
@@ -61,6 +82,16 @@ public final class SceptreItem extends Item {
     }
 
     @Override
+    public void hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        var stored = stack.get(SOCKET);
+        if (stored == null || target.level().isClientSide()) return;
+        var loadout = loadoutFor(stored.item().value());
+        if (loadout != null) {
+            loadout.meleeEffects().forEachEffect(effect -> target.addEffect(effect, attacker), 1.0F);
+        }
+    }
+
+    @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (player.isSpectator()) return InteractionResult.PASS;
         ItemStack sceptre = player.getItemInHand(hand);
@@ -73,6 +104,10 @@ public final class SceptreItem extends Item {
             var projectile = projectileItem.getDefaultInstance();
             projectile.set(SceptreMod.APPEARANCE, new ItemStackTemplate(block));
             projectile.set(SceptreMod.TRAITS, loadout.traits());
+            if (loadout.projectileEffects().hasEffects()) {
+                projectile.set(DataComponents.POTION_CONTENTS, loadout.projectileEffects());
+                projectile.set(DataComponents.POTION_DURATION_SCALE, 1.0F);
+            }
             MagicProjectileItem.launch(level, player, projectile);
             player.getCooldowns().addCooldown(sceptre, loadout.cooldownTicks());
             player.awardStat(Stats.ITEM_USED.get(this));
