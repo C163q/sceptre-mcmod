@@ -5,6 +5,7 @@
   "mixins": ["SwapHandMixin", "HealingTouchMixin", "SceptreAttributeMixin", "ProjectileKnockbackMixin", "ProjectileTooltipMixin"],
   "client": [
     "client.LaserWorldProjectionMixin",
+    "client.LaserHandSelectionMixin",
     "client.LaserFirstPersonMixin",
     "client.LaserAvatarRendererMixin",
     "client.LaserCastingArmMixin",
