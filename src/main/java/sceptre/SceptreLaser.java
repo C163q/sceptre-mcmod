@@ -1,5 +1,7 @@
 package sceptre;
 
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
@@ -14,6 +16,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
@@ -25,12 +28,16 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 final class SceptreLaser {
-    record Profile(double range, float damage, int color, float diameter) {}
+    record Profile(double range, float damage, int color, float diameter, boolean ignites) {}
 
-    static final Profile BEACON = new Profile(32, 3, 0xFFFFFF, 0.16F);
+    static final Profile BEACON = new Profile(32, 3, 0xFFFFFF, 0.16F, false);
+    static final Profile REDSTONE = new Profile(16, 0.5F, 0xE62008, 0.12F, true);
 
     private static final ResourceKey<DamageType> DAMAGE_TYPE =
             ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath("sceptre", "laser"));
+
+    private static final AttachmentType<Long> LAST_HEATED_TICK =
+            AttachmentRegistry.create(Identifier.fromNamespaceAndPath("sceptre", "last_laser_heat"));
 
     private SceptreLaser() {}
 
@@ -48,6 +55,10 @@ final class SceptreLaser {
                 entity -> entity != caster && entity.isAlive() && !entity.isSpectator())) {
             var bounds = target.getBoundingBox();
             if (bounds.contains(eye) || bounds.clip(eye, end).isPresent()) {
+                if (profile.ignites() && !target.isInvulnerableTo(level, damageSource)
+                        && (!(target instanceof Player victim) || victim.canHarmPlayer(caster))) {
+                    heat(level, target);
+                }
                 target.hurtServer(level, damageSource, profile.damage());
             }
         }
@@ -65,6 +76,25 @@ final class SceptreLaser {
         for (ServerPlayer viewer : PlayerLookup.tracking(caster)) {
             if (viewer != caster) send(viewer, payload);
         }
+    }
+
+    private static void heat(ServerLevel level, LivingEntity target) {
+        if (target.fireImmune() || target.isInWaterOrRain() || target.isInPowderSnow) return;
+
+        long tick = level.getGameTime();
+        long lastHeated = target.getAttachedOrElse(LAST_HEATED_TICK, Long.MIN_VALUE);
+        if (lastHeated == tick) return;
+        target.setAttached(LAST_HEATED_TICK, tick);
+
+        int remaining = target.getRemainingFireTicks();
+        if (lastHeated != tick - 1 || remaining <= 0) {
+            target.setRemainingFireTicks(Math.max(40, remaining));
+        } else if (remaining < Short.MAX_VALUE) {
+            // Match vanilla fire contact for a burning player. The entity ticks the fire down separately.
+            int added = level.getRandom().nextInt(1, 3);
+            target.setRemainingFireTicks(Math.min(remaining + added, Short.MAX_VALUE));
+        }
+        target.clearFreeze();
     }
 
     private static void send(ServerPlayer player, LaserBeamPayload payload) {

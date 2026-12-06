@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
@@ -38,6 +39,7 @@ final class LaserRenderer {
             resetOnWorldChange(level);
             received.put(payload.casterId(), new ReceivedBeam(payload, level.getGameTime()));
         });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> resetOnWorldChange(null));
         LevelExtractionEvents.END_EXTRACTION.register(this::extract);
         LevelRenderEvents.COLLECT_SUBMITS.register(LaserRenderer::submit);
     }
