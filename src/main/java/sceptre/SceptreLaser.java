@@ -1,5 +1,6 @@
 package sceptre;
 
+import java.util.List;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
@@ -11,7 +12,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.HumanoidArm;
@@ -43,35 +43,71 @@ final class SceptreLaser {
 
     static void cast(ServerLevel level, ServerPlayer caster, Profile profile) {
         Vec3 eye = caster.getEyePosition();
-        Vec3 direction = caster.getLookAngle();
-        var blockHit = level.clip(new BeamClip(eye, eye.add(direction.scale(profile.range())), caster));
+        Vec3 forward = caster.getLookAngle();
+        Vec3 right = Vec3.directionFromRotation(0, caster.getYRot() + 90);
+        Vec3 up = right.cross(forward);
+        HumanoidArm arm = caster.getUsedItemHand().asArm(caster.getMainArm());
+        Vec3 muzzleOffset = forward.scale(0.55)
+                .add(right.scale(arm == HumanoidArm.RIGHT ? 0.24 : -0.24))
+                .subtract(up.scale(0.19)).scale(caster.getScale());
+        Vec3 muzzle = eye.add(muzzleOffset);
+
+        if (level.clip(new BeamClip(eye, muzzle, caster)).getType() == HitResult.Type.BLOCK) {
+            sync(caster, new LaserBeamPayload(caster.getId(), muzzle, muzzle, profile.color(), profile.diameter(), true));
+            return;
+        }
+
+        Vec3 aimLimit = eye.add(forward.scale(profile.range() + muzzleOffset.length()));
+        Vec3 aimPoint = findAimPoint(level, caster, eye, aimLimit);
+        Vec3 castDirection = aimPoint.subtract(muzzle);
+        if (castDirection.dot(forward) <= 1.0E-5) {
+            sync(caster, new LaserBeamPayload(caster.getId(), muzzle, muzzle, profile.color(), profile.diameter(), true));
+            return;
+        }
+
+        Vec3 limit = muzzle.add(castDirection.normalize().scale(profile.range()));
+        var blockHit = level.clip(new BeamClip(muzzle, limit, caster));
         Vec3 end = blockHit.getLocation();
         boolean blocked = blockHit.getType() == HitResult.Type.BLOCK;
 
-        var area = new AABB(eye, end).inflate(1.0E-5);
         var damageType = level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DAMAGE_TYPE);
         var damageSource = new DamageSource(damageType, caster);
-        for (var target : level.getEntitiesOfClass(LivingEntity.class, area,
-                entity -> entity != caster && entity.isAlive() && !entity.isSpectator())) {
-            var bounds = target.getBoundingBox();
-            if (bounds.contains(eye) || bounds.clip(eye, end).isPresent()) {
-                if (profile.ignites() && !target.isInvulnerableTo(level, damageSource)
-                        && (!(target instanceof Player victim) || victim.canHarmPlayer(caster))) {
-                    heat(level, target);
-                }
-                target.hurtServer(level, damageSource, profile.damage());
+        for (var target : targetsOnSegment(level, caster, muzzle, end)) {
+            if (intersection(target.getBoundingBox(), muzzle, end) == null) continue;
+            if (profile.ignites() && !target.isInvulnerableTo(level, damageSource)
+                    && (!(target instanceof Player victim) || victim.canHarmPlayer(caster))) {
+                heat(level, target);
             }
+            target.hurtServer(level, damageSource, profile.damage());
         }
 
-        Vec3 right = Vec3.directionFromRotation(0, caster.getYRot() + 90);
-        HumanoidArm arm = caster.getUsedItemHand() == InteractionHand.MAIN_HAND
-                ? caster.getMainArm() : caster.getMainArm().getOpposite();
-        double forward = Math.min(0.55, eye.distanceTo(end) * 0.5);
-        Vec3 offset = eye.add(direction.scale(forward))
-                .add(right.scale(arm == HumanoidArm.RIGHT ? 0.50 : -0.50)).add(0, 0.16, 0);
-        Vec3 start = level.clip(new BeamClip(eye, offset, caster)).getType() == HitResult.Type.MISS ? offset : eye;
+        sync(caster, new LaserBeamPayload(caster.getId(), muzzle, end, profile.color(), profile.diameter(), blocked));
+    }
 
-        var payload = new LaserBeamPayload(caster.getId(), start, end, profile.color(), profile.diameter(), blocked);
+    private static Vec3 findAimPoint(ServerLevel level, ServerPlayer caster, Vec3 eye, Vec3 limit) {
+        Vec3 end = level.clip(new BeamClip(eye, limit, caster)).getLocation();
+        Vec3 closest = end;
+        double closestDistance = eye.distanceToSqr(end);
+        for (var target : targetsOnSegment(level, caster, eye, end)) {
+            Vec3 hit = intersection(target.getBoundingBox(), eye, end);
+            if (hit != null && eye.distanceToSqr(hit) < closestDistance) {
+                closest = hit;
+                closestDistance = eye.distanceToSqr(hit);
+            }
+        }
+        return closest;
+    }
+
+    private static List<LivingEntity> targetsOnSegment(ServerLevel level, ServerPlayer caster, Vec3 start, Vec3 end) {
+        return level.getEntitiesOfClass(LivingEntity.class, new AABB(start, end).inflate(1.0E-5),
+                entity -> entity != caster && entity.isAlive() && !entity.isSpectator());
+    }
+
+    private static Vec3 intersection(AABB bounds, Vec3 start, Vec3 end) {
+        return bounds.contains(start) ? start : bounds.clip(start, end).orElse(null);
+    }
+
+    private static void sync(ServerPlayer caster, LaserBeamPayload payload) {
         send(caster, payload);
         for (ServerPlayer viewer : PlayerLookup.tracking(caster)) {
             if (viewer != caster) send(viewer, payload);
