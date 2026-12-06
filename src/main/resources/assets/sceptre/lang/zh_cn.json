@@ -7,5 +7,7 @@
   "trait.sceptre.power": "力量 %s",
   "trait.sceptre.punch": "冲击 %s",
   "trait.sceptre.propulsion": "动力 %s",
-  "trait.sceptre.precision": "精准 %s"
+  "trait.sceptre.precision": "精准 %s",
+  "death.attack.sceptre.laser": "%1$s被%2$s的激光击中",
+  "death.attack.sceptre.laser.player": "%1$s在与%2$s战斗时被激光击中"
 }

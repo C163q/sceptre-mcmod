@@ -7,5 +7,7 @@
   "trait.sceptre.power": "Power %s",
   "trait.sceptre.punch": "Punch %s",
   "trait.sceptre.propulsion": "Propulsion %s",
-  "trait.sceptre.precision": "Precision %s"
+  "trait.sceptre.precision": "Precision %s",
+  "death.attack.sceptre.laser": "%1$s was struck by %2$s's laser",
+  "death.attack.sceptre.laser.player": "%1$s was struck by a laser while fighting %2$s"
 }

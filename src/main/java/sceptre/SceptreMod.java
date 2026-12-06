@@ -3,6 +3,7 @@ package sceptre;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.item.v1.ItemComponentTooltipProviderRegistry;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
@@ -45,6 +46,7 @@ public final class SceptreMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        PayloadTypeRegistry.clientboundPlay().register(LaserBeamPayload.TYPE, LaserBeamPayload.STREAM_CODEC);
         ItemComponentTooltipProviderRegistry.addAfter(APPEARANCE, TRAITS);
         var id = Identifier.fromNamespaceAndPath("sceptre", "sceptre");
         var key = ResourceKey.create(Registries.ITEM, id);

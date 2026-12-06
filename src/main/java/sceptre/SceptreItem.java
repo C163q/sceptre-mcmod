@@ -4,6 +4,7 @@ import static sceptre.SceptreMod.SOCKET;
 
 import java.util.Map;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -30,9 +31,17 @@ import net.minecraft.world.level.Level;
 
 public final class SceptreItem extends Item {
     private record Loadout(ItemAttributeModifiers attributes, ProjectileTraits traits, int cooldownTicks,
-                           PotionContents meleeEffects, PotionContents projectileEffects) {
+                           PotionContents meleeEffects, PotionContents projectileEffects, SceptreLaser.Profile laser) {
+        Loadout(ItemAttributeModifiers attributes, ProjectileTraits traits, int cooldownTicks,
+                PotionContents meleeEffects, PotionContents projectileEffects) {
+            this(attributes, traits, cooldownTicks, meleeEffects, projectileEffects, null);
+        }
         Loadout(ItemAttributeModifiers attributes, ProjectileTraits traits, int cooldownTicks) {
             this(attributes, traits, cooldownTicks, PotionContents.EMPTY, PotionContents.EMPTY);
+        }
+
+        Loadout(ItemAttributeModifiers attributes, SceptreLaser.Profile laser) {
+            this(attributes, ProjectileTraits.EMPTY, 0, PotionContents.EMPTY, PotionContents.EMPTY, laser);
         }
     }
 
@@ -45,7 +54,7 @@ public final class SceptreItem extends Item {
             ProjectileTraits.Trait.PROPULSION, -6, ProjectileTraits.Trait.PRECISION, -20, ProjectileTraits.Trait.PUNCH, -4)),
             2, slowness(0), slowness(2));
     private static final Loadout GRASS = new Loadout(combatAttributes(0, 0.8), ProjectileTraits.EMPTY, 0);
-    private static final Loadout BEACON = new Loadout(combatAttributes(12, 1.0), ProjectileTraits.EMPTY, 0);
+    private static final Loadout BEACON = new Loadout(combatAttributes(12, 1.0), SceptreLaser.BEACON);
     private final MagicProjectileItem projectileItem;
 
     private static PotionContents slowness(int amplifier) {
@@ -113,6 +122,29 @@ public final class SceptreItem extends Item {
         }
     }
 
+    private static SceptreLaser.Profile laserFor(ItemStack stack) {
+        var stored = stack.get(SOCKET);
+        var loadout = stored == null ? null : loadoutFor(stored.item().value());
+        return loadout == null ? null : loadout.laser();
+    }
+
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity user) {
+        return laserFor(stack) != null ? 72000 : super.getUseDuration(stack, user);
+    }
+
+    @Override
+    public void onUseTick(Level level, LivingEntity user, ItemStack stack, int remainingTicks) {
+        var laser = laserFor(stack);
+        if (laser == null || !user.isAlive() || user.isSpectator()) {
+            user.stopUsingItem();
+            return;
+        }
+        if (level instanceof ServerLevel server && user instanceof ServerPlayer player) {
+            SceptreLaser.cast(server, player, laser);
+        }
+    }
+
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (player.isSpectator()) return InteractionResult.PASS;
@@ -122,7 +154,11 @@ public final class SceptreItem extends Item {
             Item block = stored.item().value();
             var loadout = loadoutFor(block);
             if (loadout == null) return InteractionResult.CONSUME;
-            if (loadout == BEACON) return InteractionResult.PASS;
+            if (loadout.laser() != null) {
+                player.startUsingItem(hand);
+                if (!level.isClientSide()) player.awardStat(Stats.ITEM_USED.get(this));
+                return InteractionResult.CONSUME;
+            }
 
             if (loadout == GRASS) {
                 if (!level.isClientSide()) {
