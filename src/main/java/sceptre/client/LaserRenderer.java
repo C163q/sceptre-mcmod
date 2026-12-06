@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -61,10 +62,22 @@ final class LaserRenderer {
         var beams = received.values().stream().map(ReceivedBeam::beam).filter(beam ->
                 level.getEntity(beam.casterId()) instanceof Player caster
                         && caster.isUsingItem() && caster.getUseItem().getItem() instanceof SceptreItem).toList();
-        if (!beams.isEmpty()) {
-            double time = tick + context.deltaTracker().getGameTimeDeltaPartialTick(false);
-            context.levelState().setData(BEAMS, new RenderBeams(beams, time));
+        if (beams.isEmpty()) return;
+
+        var levelState = context.levelState();
+        double time = tick + context.deltaTracker().getGameTimeDeltaPartialTick(false);
+        levelState.setData(BEAMS, new RenderBeams(beams, time));
+        var origins = new HashMap<Integer, Vec3>();
+        for (var beam : beams) origins.put(beam.casterId(), beam.start().subtract(levelState.cameraRenderState.pos));
+        for (var entity : levelState.entityRenderStates) {
+            if (entity instanceof AvatarRenderState avatar) setCastingOrigin(avatar, origins);
         }
+        var local = levelState.playerRenderState.avatarRenderState;
+        if (local != null) setCastingOrigin(local, origins);
+    }
+
+    private static void setCastingOrigin(AvatarRenderState avatar, Map<Integer, Vec3> origins) {
+        if (avatar.isUsingItem) avatar.setData(LaserCastingPose.BEAM_ORIGIN, origins.get(avatar.id));
     }
 
     private static void submit(LevelRenderContext context) {

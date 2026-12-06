@@ -49,7 +49,9 @@ record SocketModel() implements ItemModel.Unbaked {
             var mesh = meshes.computeIfAbsent(item.getBlock(), Mesh::from);
             var layer = state.newLayer();
             state.appendModelIdentityElement(mesh);
-            layer.setItemTransform(displays.getTransform(display));
+            var itemTransform = displays.getTransform(display);
+            state.setData(LaserCastingPose.STAFF_DISPLAY, itemTransform);
+            layer.setItemTransform(itemTransform);
             layer.setLocalTransform(socket);
             layer.setUsesBlockLight(true);
             layer.setParticleMaterial(mesh.particle());

@@ -3,5 +3,12 @@
   "package": "sceptre.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": ["SwapHandMixin", "HealingTouchMixin", "SceptreAttributeMixin", "ProjectileKnockbackMixin", "ProjectileTooltipMixin"],
+  "client": [
+    "client.LaserWorldProjectionMixin",
+    "client.LaserFirstPersonMixin",
+    "client.LaserAvatarRendererMixin",
+    "client.LaserCastingArmMixin",
+    "client.LaserThirdPersonItemMixin"
+  ],
   "injectors": { "defaultRequire": 1 }
 }
