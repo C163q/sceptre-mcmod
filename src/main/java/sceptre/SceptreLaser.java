@@ -20,10 +20,10 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 final class SceptreLaser {
-    record Profile(double range, float damage, int color, float diameter, boolean ignites) {}
+    record Profile(double range, float damage, int color, float diameter, boolean ignites, boolean powersRedstone) {}
 
-    static final Profile BEACON = new Profile(32, 3, 0xFFFFFF, 0.16F, false);
-    static final Profile REDSTONE = new Profile(16, 0.5F, 0xE62008, 0.12F, true);
+    static final Profile BEACON = new Profile(32, 3, 0xFFFFFF, 0.16F, false, false);
+    static final Profile REDSTONE = new Profile(16, 0.5F, 0xE62008, 0.12F, true, true);
 
     private static final ResourceKey<DamageType> DAMAGE_TYPE =
             ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath("sceptre", "laser"));
@@ -64,6 +64,7 @@ final class SceptreLaser {
         boolean blocked = blockHit.getType() == HitResult.Type.BLOCK;
         sync(caster, new LaserBeamPayload(caster.getId(), arm, age, muzzle, end, profile.color(),
                 profile.diameter(), true, blocked));
+        if (profile.powersRedstone()) LaserRedstone.illuminate(level, caster, muzzle, blockHit);
 
         var damageType = level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DAMAGE_TYPE);
         var damageSource = new DamageSource(damageType, caster);

@@ -2,7 +2,7 @@
   "required": true,
   "package": "sceptre.mixin",
   "compatibilityLevel": "JAVA_25",
-  "mixins": ["SwapHandMixin", "HealingTouchMixin", "SceptreAttributeMixin", "ProjectileKnockbackMixin", "ProjectileTooltipMixin"],
+  "mixins": ["SwapHandMixin", "HealingTouchMixin", "SceptreAttributeMixin", "ProjectileKnockbackMixin", "ProjectileTooltipMixin", "LaserRedstoneSignalMixin"],
   "client": [
     "client.LaserWorldProjectionMixin",
     "client.LaserHandSelectionMixin",

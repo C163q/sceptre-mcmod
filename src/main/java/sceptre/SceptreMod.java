@@ -47,6 +47,7 @@ public final class SceptreMod implements ModInitializer {
     @Override
     public void onInitialize() {
         PayloadTypeRegistry.clientboundPlay().register(LaserBeamPayload.TYPE, LaserBeamPayload.STREAM_CODEC);
+        LaserRedstone.register();
         ItemComponentTooltipProviderRegistry.addAfter(APPEARANCE, TRAITS);
         var id = Identifier.fromNamespaceAndPath("sceptre", "sceptre");
         var key = ResourceKey.create(Registries.ITEM, id);

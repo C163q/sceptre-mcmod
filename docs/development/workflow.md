@@ -18,6 +18,8 @@
 - **弹射物特性。** 在[特性定义](../../src/main/java/sceptre/ProjectileTraits.java)中指定名称及正等级是否有利，并补齐语言资源。`sceptre:traits` 随物品保存，实体在投出时读取并保存快照。力量参与命中伤害计算。[冲击处理](../../src/main/java/sceptre/mixin/ProjectileKnockbackMixin.java)在原版实际施加击退时调整速度，沿用其方向、击退抗性和受击条件。原版冲击附魔的对照数值见[26.3 击退记录](../research/2026-12-03-projectile-knockback.md)。
 - **命中药效。** [魔法弹射物实体](../../src/main/java/sceptre/MagicProjectile.java)在发射时读取原版组件 `minecraft:potion_contents` 和 `minecraft:potion_duration_scale`，与实体一起存档。命中生物时用同一倍率展开效果。服务端从药水内容取色，客户端按同步的粒子配置绘制轨迹。物品提示由原版药水组件生成，[提示处理](../../src/main/java/sceptre/mixin/ProjectileTooltipMixin.java)在魔法弹射物没有实际效果时隐藏该组件。
 
+红石光束在服务端记录沿途命中面和末端方块，每个世界刻合并所有照射。发布本刻输入后，仅通知输入变化的目标和导体邻居。信号查询从命中面读取激光的 15 级输入，与原版信号取最大值，传播由原版红石处理。 [红石输入管理](../../src/main/java/sceptre/LaserRedstone.java) · [信号查询](../../src/main/java/sceptre/mixin/LaserRedstoneSignalMixin.java)
+
 ## 调整第三人称休闲握姿
 
 以握点为原点，+X 沿手臂从肩指向手，+Y 垂直于手臂表面并指向铁剑剑尖所在的一侧，+Z 从身体指向持杖手外侧。坐标随手臂运动。右手持杖时这三个方向构成右手系，左手持杖时按身体左右镜像。
