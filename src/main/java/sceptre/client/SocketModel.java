@@ -2,18 +2,23 @@ package sceptre.client;
 
 import com.mojang.serialization.MapCodec;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.item.CuboidItemModelWrapper;
 import net.minecraft.client.renderer.item.ItemModel;
+import net.minecraft.client.renderer.item.ItemStackRenderState.LayerRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState.FoilType;
 import net.minecraft.client.resources.model.ResolvableModel;
+import net.minecraft.client.resources.model.cuboid.ItemTransform;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.resources.model.geometry.ItemQuads;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.Block;
@@ -24,6 +29,15 @@ import sceptre.SceptreMod;
 
 record SocketModel() implements ItemModel.Unbaked {
     static final MapCodec<SocketModel> CODEC = MapCodec.unit(new SocketModel());
+    static final RenderStateDataKey<SocketLayer> SOCKET_LAYER = RenderStateDataKey.create();
+
+    record SocketLayer(ItemTransform display, LayerRenderState layer, int[] colors) {
+        void setBrightness(float brightness) {
+            var tints = layer.tintLayers();
+            for (int i = 0; i < colors.length; i++) tints.set(i, ARGB.scaleRGB(colors[i], brightness));
+        }
+    }
+
     private static final Identifier STAFF_MODEL = Identifier.fromNamespaceAndPath("sceptre", "item/sceptre");
 
     @Override
@@ -50,7 +64,7 @@ record SocketModel() implements ItemModel.Unbaked {
             var layer = state.newLayer();
             state.appendModelIdentityElement(mesh);
             var itemTransform = displays.getTransform(display);
-            state.setData(LaserCastingPose.STAFF_DISPLAY, itemTransform);
+            state.setData(SOCKET_LAYER, new SocketLayer(itemTransform, layer, mesh.tints()));
             layer.setItemTransform(itemTransform);
             layer.setLocalTransform(socket);
             layer.setUsesBlockLight(true);
@@ -64,6 +78,16 @@ record SocketModel() implements ItemModel.Unbaked {
             }
             if (mesh.animated() || stack.hasFoil()) state.setAnimated();
         };
+    }
+
+    private static BakedQuad tintOrWhite(BakedQuad quad, int plain) {
+        var material = quad.materialInfo();
+        if (material.isTinted() && material.tintIndex() < plain) return quad;
+        var tinted = new BakedQuad.MaterialInfo(material.sprite(), material.layer(), material.itemRenderType(),
+                material.itemGlintRenderType(), material.itemGlintSpecialRenderType(), plain,
+                material.shadeDirectionOverride(), material.lightEmission());
+        return new BakedQuad(quad.position0(), quad.position1(), quad.position2(), quad.position3(),
+                quad.packedUV0(), quad.packedUV1(), quad.packedUV2(), quad.packedUV3(), quad.direction(), tinted);
     }
 
     private record Mesh(ItemQuads quads, Vector3fc[] extents, int[] tints, Material.Baked particle, boolean animated) {
@@ -80,6 +104,10 @@ record SocketModel() implements ItemModel.Unbaked {
             }
             var tints = client.getBlockColors().getTintSources(state).stream()
                     .mapToInt(source -> source.color(state)).toArray();
+            int plain = tints.length;
+            tints = Arrays.copyOf(tints, plain + 1);
+            tints[plain] = 0xFFFFFFFF;
+            quads.replaceAll(quad -> tintOrWhite(quad, plain));
             return new Mesh(ItemQuads.split(quads), CuboidItemModelWrapper.computeExtents(quads), tints, model.particleMaterial(),
                     model.hasMaterialFlag(BakedQuad.FLAG_ANIMATED));
         }

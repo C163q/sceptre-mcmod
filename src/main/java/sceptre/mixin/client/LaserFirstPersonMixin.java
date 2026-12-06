@@ -21,9 +21,7 @@ abstract class LaserFirstPersonMixin {
             float partialTick, float pitch, InteractionHand hand, float swing, ItemStack stack,
             float equip, PoseStack pose, SubmitNodeCollector collector, int light, CallbackInfo ci) {
         var avatar = player.avatarRenderState;
-        if (avatar.isUsingItem && avatar.useItemHand == hand) {
-            var item = hand == InteractionHand.MAIN_HAND ? hands.mainHandRenderState : hands.offHandRenderState;
-            LaserCastingPose.placeFirstPersonItem(avatar, item, pose);
-        }
+        var item = hand == InteractionHand.MAIN_HAND ? hands.mainHandRenderState : hands.offHandRenderState;
+        LaserCastingPose.placeFirstPersonItem(avatar, hand.asArm(avatar.mainArm), item, pose);
     }
 }

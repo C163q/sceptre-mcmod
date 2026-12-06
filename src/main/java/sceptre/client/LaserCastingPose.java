@@ -4,10 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.GameRenderState;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.resources.model.cuboid.ItemTransform;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.Vec3;
@@ -15,126 +14,165 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import org.joml.Vector4f;
+import sceptre.LaserAim;
 
 public final class LaserCastingPose {
-    // Centre of the socket and the palm point in the Blockbench model.
-    private static final float SOCKET_Y = 19 / 16F;
-    private static final float HANDLE_LENGTH = (19 - 2) / 16F;
-    private static final float PALM_DISTANCE = 9 / 16F;
-
-    static final RenderStateDataKey<Vec3> BEAM_ORIGIN = RenderStateDataKey.create();
-    static final RenderStateDataKey<ItemTransform> STAFF_DISPLAY = RenderStateDataKey.create();
+    static final RenderStateDataKey<Casting> CASTING = RenderStateDataKey.create();
     private static final RenderStateDataKey<Matrix4fc> FIRST_PERSON_POSE = RenderStateDataKey.create();
     private static final RenderStateDataKey<ThirdPersonPose> THIRD_PERSON_POSE = RenderStateDataKey.create();
 
-    private record ThirdPersonPose(HumanoidArm arm, Matrix4fc item, Vector3f shoulder, Vector3f grip) {}
+    record Casting(HumanoidArm arm, Vec3 socket, Vec3 ray, float age, float hold, float brightness,
+                   float sway) {}
+
+    private record ArmPose(Vector3f pivot, Quaternionf rotation) {}
+    private record ThirdPersonPose(Matrix4fc item, ArmPose staffArm, ArmPose otherArm, float supportBlend) {}
 
     private LaserCastingPose() {}
+
+    static void apply(AvatarRenderState avatar, Casting casting, boolean supportsStaff) {
+        avatar.setData(CASTING, casting);
+        float headYaw = avatar.bodyRot + avatar.yRot;
+        float openShoulder = supportsStaff ? (casting.arm() == HumanoidArm.RIGHT ? 12 : -12) : 0;
+        avatar.bodyRot += Mth.wrapDegrees(headYaw + openShoulder - avatar.bodyRot)
+                * LaserAim.raiseProgress(casting.age()) * casting.hold() * 0.82F;
+        avatar.yRot = Mth.wrapDegrees(headYaw - avatar.bodyRot);
+    }
 
     public static void prepareFirstPerson(GameRenderState frame, Matrix4fc worldProjection) {
         var level = frame.levelRenderState;
         var avatar = level.playerRenderState.avatarRenderState;
         var camera = level.cameraRenderState;
         if (avatar == null || camera == null || !camera.isFirstPerson) return;
-        Vec3 origin = avatar.getData(BEAM_ORIGIN);
-        if (origin == null) return;
+        var casting = avatar.getData(CASTING);
+        if (casting == null) return;
 
-        // Convert the world beam origin to the hand pass at the same screen pixel.
-        var clip = new Vector4f((float) origin.x, (float) origin.y, (float) origin.z, 1);
-        camera.viewRotationMatrix.transform(clip);
-        worldProjection.transform(clip);
-        if (clip.w <= 1.0E-4F) return;
-        float depth = Math.max(0.65F, clip.w);
-        float size = depth * (float) Math.tan(Math.toRadians(camera.hudFov) * 0.5) / clip.w;
+        // Project the same point through the world projection, including camera bob.
+        var worldToClip = new Matrix4f(worldProjection).mul(camera.viewRotationMatrix);
         float aspect = (float) frame.windowRenderState.width / frame.windowRenderState.height;
-        float roll = castingArm(avatar) == HumanoidArm.RIGHT ? -0.19F : 0.19F;
-        var pose = new Matrix4f(camera.viewRotationMatrix).invert()
-                .translate(clip.x * size * aspect, clip.y * size, -depth)
-                .rotateY((float) Math.PI).rotateZ(roll).scale(0.54F)
-                .translate(-0.5F, -SOCKET_Y, -0.5F);
-        avatar.setData(FIRST_PERSON_POSE, pose);
+        float hudSlope = (float) Math.tan(Math.toRadians(camera.hudFov) * 0.5);
+        var muzzle = LaserStaffPose.project(worldToClip, vector(casting.socket()), hudSlope, aspect);
+        if (muzzle == null) return;
+
+        var farther = LaserStaffPose.project(worldToClip, vector(casting.socket().add(casting.ray())), hudSlope, aspect);
+        var ray = farther == null || casting.ray().lengthSqr() == 0 ? new Vector3f() : farther.sub(muzzle).normalize();
+        float side = casting.arm() == HumanoidArm.RIGHT ? 1 : -1;
+        float raise = LaserAim.raiseProgress(casting.age());
+        float tilt = (float) Math.toRadians(Mth.lerp(raise, 17, 44)) + casting.sway();
+        var shaft = new Vector3f(-side * 0.21F, (float) Math.cos(tilt), -(float) Math.sin(tilt)).normalize();
+        var rail = new Vector3f(side, 0, 0.55F);
+        float size = 0.91F * (1 + 0.04F * Math.max(0, 1 - Math.abs(casting.age() - 3) / 2));
+        var staff = LaserStaffPose.atSocket(muzzle, shaft, rail, ray, size);
+        avatar.setData(FIRST_PERSON_POSE, new Matrix4f(camera.viewRotationMatrix).invert().mul(staff));
     }
 
-    public static void placeFirstPersonItem(AvatarRenderState avatar, ItemStackRenderState item, PoseStack pose) {
-        placeItem(item, pose, castingArm(avatar), avatar.getData(FIRST_PERSON_POSE));
+    public static void placeFirstPersonItem(AvatarRenderState avatar, HumanoidArm arm,
+                                            ItemStackRenderState item, PoseStack pose) {
+        placeItem(avatar, arm, item, pose, avatar.getData(FIRST_PERSON_POSE));
     }
 
     public static void prepareThirdPerson(AvatarRenderState avatar, HumanoidModel<?> model, PoseStack rootPose) {
-        Vec3 origin = avatar.getData(BEAM_ORIGIN);
-        if (origin == null) return;
+        var casting = avatar.getData(CASTING);
+        if (casting == null) return;
 
-        var arm = castingArm(avatar);
-        var part = arm == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
-        var initial = part.getInitialPose();
-        var shoulder = new Vector3f(initial.x(), initial.y() + (avatar.isCrouching ? 3.2F : 0), initial.z());
-        var root = rootPose.last().pose();
-        var shoulderWorld = root.transformPosition(new Vector3f(shoulder).div(16));
-        var muzzle = new Vector3f((float) origin.x, (float) origin.y, (float) origin.z);
-        var toMuzzle = new Vector3f(muzzle).sub(shoulderWorld);
-        float distance = toMuzzle.length();
-        if (distance <= 1.0E-4F) return;
+        var arm = casting.arm();
+        var held = arm == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
+        var other = arm == HumanoidArm.RIGHT ? model.leftArm : model.rightArm;
+        var reference = LaserAim.pose(avatar.bodyRot + avatar.yRot, avatar.xRot, avatar.scale,
+                arm, avatar.isCrouching, casting.age());
+        var modelFromWorld = new Matrix4f(rootPose.last().pose()).invert();
+        var swayAxis = vector(reference.rail()).normalize().negate();
+        var shaft = vector(reference.shaft()).rotateAxis(casting.sway(), swayAxis.x, swayAxis.y, swayAxis.z).normalize();
+        var staff = LaserStaffPose.atSocket(vector(casting.socket()), shaft, vector(reference.rail()),
+                vector(casting.ray()), LaserAim.STAFF_SCALE * avatar.scale);
 
-        toMuzzle.div(distance);
-        float armLength = PALM_DISTANCE * avatar.scale;
-        // Find the grip where the arm-length and handle-length spheres intersect.
-        float staffLength = Mth.clamp(HANDLE_LENGTH * 0.76F * avatar.scale,
-                Math.abs(distance - armLength) + 1.0E-4F, distance + armLength - 1.0E-4F);
-        float along = (armLength * armLength - staffLength * staffLength + distance * distance) / (2 * distance);
-        float drop = (float) Math.sqrt(Math.max(0, armLength * armLength - along * along));
-        var down = new Vector3f(0, -1, 0);
-        down.fma(-down.dot(toMuzzle), toMuzzle);
-        if (down.lengthSquared() < 1.0E-5F) down.set(1, 0, 0).fma(-toMuzzle.x, toMuzzle);
-        var grip = new Vector3f(shoulderWorld).fma(along, toMuzzle).fma(drop, down.normalize());
-
-        var up = new Vector3f(muzzle).sub(grip).normalize();
-        Vec3 forward = Vec3.directionFromRotation(0, avatar.bodyRot + avatar.yRot);
-        var face = new Vector3f((float) forward.x, 0, (float) forward.z);
-        var across = up.cross(face, new Vector3f());
-        if (across.lengthSquared() < 1.0E-5F) across.set(0, 1, 0).cross(up);
-        across.normalize();
-        across.cross(up, face);
-        if (arm == HumanoidArm.LEFT) {
-            across.negate();
-            face.negate();
+        var palm = staff.transformPosition(new Vector3f(0.5F, reference.gripY(), 0.5F));
+        var main = aimArm(shoulder(held, avatar.isCrouching), modelFromWorld.transformPosition(palm).mul(16));
+        var otherShoulder = shoulder(other, avatar.isCrouching);
+        boolean supports = arm == HumanoidArm.RIGHT ? avatar.leftHandItemStack.isEmpty() : avatar.rightHandItemStack.isEmpty();
+        float supportBlend = LaserAim.raiseProgress(casting.age());
+        Vector3f otherPalm;
+        if (supports) {
+            otherPalm = staff.transformPosition(new Vector3f(0.5F, reference.gripY() - 3.5F / 16, 0.5F));
+            modelFromWorld.transformPosition(otherPalm).mul(16);
+        } else {
+            float side = arm == HumanoidArm.RIGHT ? 1 : -1;
+            otherPalm = new Vector3f(otherShoulder).add(side * 2.6F, 8.4F, 1.5F);
         }
-        var staff = new Matrix4f().setColumn(0, new Vector4f(across, 0))
-                .setColumn(1, new Vector4f(up, 0)).setColumn(2, new Vector4f(face, 0))
-                .setTranslation(muzzle).scale(staffLength / HANDLE_LENGTH)
-                .translate(-0.5F, -SOCKET_Y, -0.5F);
-        var gripInModel = new Matrix4f(root).invert().transformPosition(grip).mul(16);
-        avatar.setData(THIRD_PERSON_POSE, new ThirdPersonPose(arm, staff, shoulder, gripInModel));
+        avatar.setData(THIRD_PERSON_POSE, new ThirdPersonPose(staff, main, aimArm(otherShoulder, otherPalm), supportBlend));
+    }
+
+    private static Vector3f shoulder(ModelPart part, boolean crouching) {
+        var initial = part.getInitialPose();
+        return new Vector3f(initial.x(), initial.y() + (crouching ? 3.2F : 0), initial.z());
+    }
+
+    private static ArmPose aimArm(Vector3f shoulder, Vector3f palm) {
+        var direction = new Vector3f(palm).sub(shoulder);
+        float length = direction.length();
+        if (length < 1.0E-5F) return new ArmPose(shoulder, new Quaternionf());
+        direction.div(length);
+        shoulder.fma(Mth.clamp(length - 8.5F, -1.5F, 2.4F), direction);
+        return new ArmPose(shoulder, new Quaternionf().rotationTo(0, 1, 0, direction.x, direction.y, direction.z));
     }
 
     public static void poseArm(AvatarRenderState avatar, ModelPart rightArm, ModelPart leftArm) {
+        var casting = avatar.getData(CASTING);
+        var pose = avatar.getData(THIRD_PERSON_POSE);
+        if (casting == null || pose == null) return;
+
+        boolean right = casting.arm() == HumanoidArm.RIGHT;
+        poseArm(right ? rightArm : leftArm, pose.staffArm(), casting.hold());
+        poseArm(right ? leftArm : rightArm, pose.otherArm(), casting.hold() * pose.supportBlend());
+    }
+
+    private static void poseArm(ModelPart arm, ArmPose target, float amount) {
+        var pivot = new Vector3f(arm.x, arm.y, arm.z).lerp(target.pivot(), amount);
+        var rotation = new Quaternionf().rotationZYX(arm.zRot, arm.yRot, arm.xRot)
+                .slerp(target.rotation(), amount).getEulerAnglesZYX(new Vector3f());
+        arm.setPos(pivot.x, pivot.y, pivot.z);
+        arm.setRotation(rotation.x, rotation.y, rotation.z);
+    }
+
+    public static void placeThirdPersonItem(AvatarRenderState avatar, HumanoidArm arm,
+                                            ItemStackRenderState item, PoseStack pose) {
         var casting = avatar.getData(THIRD_PERSON_POSE);
-        if (casting == null) return;
-        var arm = casting.arm() == HumanoidArm.RIGHT ? rightArm : leftArm;
-        var direction = new Vector3f(casting.grip()).sub(casting.shoulder()).normalize();
-        var angles = new Quaternionf().rotationTo(0, 1, 0, direction.x, direction.y, direction.z)
-                .getEulerAnglesZYX(new Vector3f());
-        arm.setPos(casting.shoulder().x, casting.shoulder().y, casting.shoulder().z);
-        arm.setRotation(angles.x, angles.y, angles.z);
+        placeItem(avatar, arm, item, pose, casting == null ? null : casting.item());
     }
 
-    public static void placeThirdPersonItem(AvatarRenderState avatar, HumanoidArm arm, ItemStackRenderState item, PoseStack pose) {
-        var casting = avatar.getData(THIRD_PERSON_POSE);
-        if (casting != null && casting.arm() == arm) placeItem(item, pose, arm, casting.item());
-    }
+    private static void placeItem(AvatarRenderState avatar, HumanoidArm arm, ItemStackRenderState item,
+                                  PoseStack pose, Matrix4fc target) {
+        var socket = item.getData(SocketModel.SOCKET_LAYER);
+        if (socket == null) return;
+        var casting = avatar.getData(CASTING);
+        if (casting == null || casting.arm() != arm) {
+            socket.setBrightness(1);
+            return;
+        }
 
-    private static HumanoidArm castingArm(AvatarRenderState avatar) {
-        return avatar.useItemHand.asArm(avatar.mainArm);
-    }
+        socket.setBrightness(casting.brightness());
+        if (target == null) return;
 
-    private static void placeItem(ItemStackRenderState item, PoseStack pose, HumanoidArm arm, Matrix4fc casting) {
-        var display = item.getData(STAFF_DISPLAY);
-        if (casting == null || display == null) return;
-
-        // Both the staff and the socket content still receive the normal item display transform.
-        var original = new PoseStack.Pose();
-        display.apply(arm == HumanoidArm.LEFT, original);
+        var display = new PoseStack.Pose();
+        socket.display().apply(arm == HumanoidArm.LEFT, display);
+        Matrix4fc transform = target;
+        if (casting.hold() < 1) {
+            var current = new Matrix4f(pose.last().pose()).mul(display.pose());
+            transform = blend(current, target, casting.hold());
+        }
         pose.setIdentity();
-        pose.mulPose(casting);
-        pose.mulPose(original.pose().invert());
+        pose.mulPose(transform);
+        pose.mulPose(display.pose().invert());
+    }
+
+    private static Matrix4f blend(Matrix4fc idle, Matrix4fc casting, float amount) {
+        var offset = idle.getTranslation(new Vector3f()).lerp(casting.getTranslation(new Vector3f()), amount);
+        var rotation = idle.getUnnormalizedRotation(new Quaternionf())
+                .slerp(casting.getUnnormalizedRotation(new Quaternionf()), amount);
+        var scale = idle.getScale(new Vector3f()).lerp(casting.getScale(new Vector3f()), amount);
+        return new Matrix4f().translationRotateScale(offset, rotation, scale);
+    }
+
+    private static Vector3f vector(Vec3 value) {
+        return new Vector3f((float) value.x, (float) value.y, (float) value.z);
     }
 }
