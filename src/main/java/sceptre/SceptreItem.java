@@ -45,6 +45,7 @@ public final class SceptreItem extends Item {
             ProjectileTraits.Trait.PROPULSION, -6, ProjectileTraits.Trait.PRECISION, -20, ProjectileTraits.Trait.PUNCH, -4)),
             2, slowness(0), slowness(2));
     private static final Loadout GRASS = new Loadout(combatAttributes(0, 0.8), ProjectileTraits.EMPTY, 0);
+    private static final Loadout BEACON = new Loadout(combatAttributes(12, 1.0), ProjectileTraits.EMPTY, 0);
     private final MagicProjectileItem projectileItem;
 
     private static PotionContents slowness(int amplifier) {
@@ -54,6 +55,7 @@ public final class SceptreItem extends Item {
     private static Loadout loadoutFor(Item item) {
         if (item == Items.STONE) return STONE;
         if (item == Items.GRASS_BLOCK) return GRASS;
+        if (item == Items.BEACON) return BEACON;
         if (item instanceof BlockItem block) {
             var state = block.getBlock().defaultBlockState();
             if (state.is(BlockTags.LOGS)) return LOG;
@@ -120,6 +122,7 @@ public final class SceptreItem extends Item {
             Item block = stored.item().value();
             var loadout = loadoutFor(block);
             if (loadout == null) return InteractionResult.CONSUME;
+            if (loadout == BEACON) return InteractionResult.PASS;
 
             if (loadout == GRASS) {
                 if (!level.isClientSide()) {
