@@ -13,7 +13,7 @@ abstract class LaserUseStartMixin {
     @WrapWithCondition(method = "startUseItem", at = @At(value = "INVOKE", ordinal = 1,
             target = "Lnet/minecraft/client/player/LocalPlayer;itemUsed(Lnet/minecraft/world/InteractionHand;)V"))
     private boolean sceptre$keepCastingHandRaised(LocalPlayer player, InteractionHand hand) {
-        // Keep the current pose until the first casting pose arrives from the server.
+        // The casting animation begins at the currently displayed hand height.
         return !player.isUsingItem() || player.getUsedItemHand() != hand || !SceptreItem.hasLaser(player.getUseItem());
     }
 }

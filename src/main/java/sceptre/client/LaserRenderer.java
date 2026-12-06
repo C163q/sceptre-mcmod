@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
@@ -22,12 +23,20 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import sceptre.LaserAim;
 import sceptre.LaserBeamPayload;
 import sceptre.SceptreItem;
 
 final class LaserRenderer {
-    private record DrawnBeam(LaserBeamPayload beam, float width) {}
+    private record Segment(Vec3 start, Vec3 end) {
+        Segment lerp(Segment next, double amount) {
+            return new Segment(start.lerp(next.start, amount), end.lerp(next.end, amount));
+        }
+    }
+
+    private record DrawnBeam(LaserBeamPayload beam, Segment line, boolean blocked, float width) {}
     private record RenderBeams(List<DrawnBeam> beams, double time) {}
 
     private static final class Channel {
@@ -40,6 +49,11 @@ final class LaserRenderer {
         boolean wasHeld;
         boolean timedOut;
         Vec3 socketOffset;
+        private LaserBeamPayload sampled;
+        private Segment from;
+        private Segment to;
+        private double sampledAt;
+        private double startedAt;
 
         void receive(LaserBeamPayload next, long tick) {
             if (beam == null || next.age() <= beam.age() || next.arm() != beam.arm()) {
@@ -48,10 +62,37 @@ final class LaserRenderer {
                 timedOut = false;
                 brightnessAtChange = targetBrightness = 1;
                 socketOffset = null;
+                sampled = null;
             }
             changeBrightness(next.firing() ? 1 : 0.40F, tick);
             beam = next;
             packetTick = tick;
+        }
+
+        Segment sample(double time) {
+            if (sampled != beam) {
+                var next = new Segment(beam.start(), beam.end());
+                if (sampled == null) {
+                    from = next;
+                    startedAt = time - beam.age();
+                } else {
+                    // Restart from the interpolated position if another packet arrives early.
+                    var current = lineAt(time);
+                    from = new Segment(current.start(), sampled.firing() && beam.firing() ? current.end() : next.end());
+                }
+                to = next;
+                sampledAt = time;
+                sampled = beam;
+            }
+            return lineAt(time);
+        }
+
+        private Segment lineAt(double time) {
+            return from.lerp(to, Mth.clamp(time - sampledAt, 0, 1));
+        }
+
+        float age(double time) {
+            return (float) Math.max(0, time - startedAt);
         }
 
         void changeBrightness(float target, double time) {
@@ -66,15 +107,14 @@ final class LaserRenderer {
             return Mth.lerp(smoothstep(t), brightnessAtChange, targetBrightness);
         }
 
-        boolean animate(Player caster, double time) {
-            boolean held = caster.isUsingItem() && SceptreItem.hasLaser(caster.getUseItem())
-                    && caster.getUsedItemHand().asArm(caster.getMainArm()) == beam.arm();
+        boolean animate(Player caster, double time, Vec3 socket) {
+            boolean held = castingArm(caster) == beam.arm();
             boolean fresh = time - packetTick <= 4;
             if (held && fresh && (Double.isNaN(releasedAt) || timedOut)) {
                 releasedAt = Double.NaN;
                 timedOut = false;
                 wasHeld = true;
-                socketOffset = beam.start().subtract(caster.position());
+                socketOffset = socket.subtract(caster.position());
                 return true;
             }
             if (wasHeld && Double.isNaN(releasedAt)) {
@@ -85,12 +125,35 @@ final class LaserRenderer {
         }
     }
 
+    private static final class FirstPersonMotion {
+        HumanoidArm arm;
+        double lastFrame;
+        float progress;
+        float age;
+
+        void update(HumanoidArm activeArm, double time) {
+            float elapsed = (float) Math.max(0, time - lastFrame);
+            lastFrame = time;
+            if (activeArm != null && activeArm != arm) {
+                arm = activeArm;
+                progress = age = 0;
+            } else if (activeArm != null) {
+                age += elapsed;
+                progress = Math.min(1, progress + elapsed / LaserAim.RAISE_TICKS);
+            } else {
+                progress = Math.max(0, progress - elapsed / RELEASE_TICKS);
+                if (progress == 0) arm = null;
+            }
+        }
+    }
+
     private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("sceptre", "textures/misc/laser.png");
     private static final RenderStateDataKey<RenderBeams> BEAMS = RenderStateDataKey.create();
     private static final double[] PROFILE = {-1, -0.30, 0, 0.30, 1};
 
     private static final int RELEASE_TICKS = 5;
     private final Map<Integer, Channel> received = new HashMap<>();
+    private FirstPersonMotion firstPerson = new FirstPersonMotion();
     private Level world;
 
     void register() {
@@ -107,6 +170,7 @@ final class LaserRenderer {
     private void resetOnWorldChange(Level level) {
         if (world != level) {
             received.clear();
+            firstPerson = new FirstPersonMotion();
             world = level;
         }
     }
@@ -115,10 +179,16 @@ final class LaserRenderer {
         var level = context.level();
         resetOnWorldChange(level);
         long tick = level.getGameTime();
-        if (received.isEmpty()) return;
         var levelState = context.levelState();
+        var local = levelState.playerRenderState.avatarRenderState;
+        var camera = levelState.cameraRenderState;
+        boolean inFirstPerson = local != null && camera.isFirstPerson;
+        Player localPlayer = local != null && level.getEntity(local.id) instanceof Player player ? player : null;
         float partial = context.deltaTracker().getGameTimeDeltaPartialTick(false);
         double time = tick + partial;
+        firstPerson.update(localPlayer == null ? null : castingArm(localPlayer), time);
+        if (received.isEmpty() && (!inFirstPerson || firstPerson.arm == null)) return;
+
         var meshes = new ArrayList<DrawnBeam>();
         var poses = new HashMap<Integer, LaserCastingPose.Casting>();
         for (var iterator = received.values().iterator(); iterator.hasNext();) {
@@ -128,30 +198,85 @@ final class LaserRenderer {
                 iterator.remove();
                 continue;
             }
-            boolean held = channel.animate(caster, time);
+            var line = channel.sample(time);
+            boolean held = channel.animate(caster, time, line.start());
             if ((!channel.wasHeld && time - channel.packetTick > 4) || time - channel.releasedAt >= RELEASE_TICKS) {
                 iterator.remove();
                 continue;
             }
             if (!channel.wasHeld) continue;
 
-            float age = beam.age() + partial;
+            float age = channel.age(held ? time : channel.releasedAt);
             float hold = held ? 1 : 1 - smoothstep((float) ((time - channel.releasedAt) / RELEASE_TICKS));
-            Vec3 socket = held ? beam.start() : caster.getPosition(partial).add(channel.socketOffset);
+            Vec3 socket = held ? line.start() : caster.getPosition(partial).add(channel.socketOffset);
             boolean firing = held && beam.firing();
-            Vec3 ray = beam.end().subtract(beam.start()).normalize();
+            Vec3 ray = line.end().subtract(line.start()).normalize();
             float sway = firing ? energySway(age, beam.color()) : 0;
             poses.put(caster.getId(), new LaserCastingPose.Casting(beam.arm(),
-                    socket.subtract(levelState.cameraRenderState.pos), ray, age, hold, Mth.lerp(hold, 1, channel.brightness(time)), sway));
-            if (firing) meshes.add(new DrawnBeam(beam, Mth.lerp(Mth.clamp(age / 2, 0, 1), 0.28F, 1)));
+                    socket.subtract(camera.pos), ray, age, hold, Mth.lerp(hold, 1, channel.brightness(time)), sway));
+            if (firing && (!inFirstPerson || local.id != caster.getId())) {
+                var drawn = clipBeam(caster, beam, line, Mth.lerp(Mth.clamp(age / 2, 0, 1), 0.28F, 1));
+                if (drawn != null) meshes.add(drawn);
+            }
         }
 
+        if (inFirstPerson && localPlayer != null && firstPerson.arm != null) {
+            extractFirstPerson(localPlayer, local, camera, time, meshes);
+        }
         if (!meshes.isEmpty()) levelState.setData(BEAMS, new RenderBeams(meshes, time));
-        var local = levelState.playerRenderState.avatarRenderState;
         for (var entity : levelState.entityRenderStates) {
             if (entity instanceof AvatarRenderState avatar && avatar != local) setCastingPose(avatar, poses);
         }
         if (local != null) setCastingPose(local, poses);
+    }
+
+    private void extractFirstPerson(Player player, AvatarRenderState avatar,
+                                    CameraRenderState camera, double time, List<DrawnBeam> meshes) {
+        var arm = firstPerson.arm;
+        float age = firstPerson.age;
+        float hold = smoothstep(firstPerson.progress);
+        // The local muzzle follows the rendered camera between server snapshots.
+        var reference = LaserAim.pose(camera.yRot, camera.xRot, player.getScale(), arm,
+                player.isCrouching(), LaserAim.RAISE_TICKS);
+        Vec3 ray = Vec3.ZERO;
+        float brightness = 1;
+        float sway = 0;
+        var channel = received.get(avatar.id);
+        if (channel != null && channel.beam.arm() == arm) {
+            brightness = Mth.lerp(hold, 1, channel.brightness(time));
+            if (castingArm(player) == arm && time - channel.packetTick <= 4 && channel.beam.firing()) {
+                Vec3 muzzle = camera.pos.add(reference.socket());
+                Vec3 end = channel.lineAt(time).end();
+                Vec3 direction = end.subtract(muzzle);
+                if (direction.dot(Vec3.directionFromRotation(camera.xRot, camera.yRot)) > 0
+                        && LaserAim.clip(player.level(), player, camera.pos, muzzle).getType() != HitResult.Type.BLOCK) {
+                    ray = direction.normalize();
+                    sway = energySway(age, channel.beam.color());
+                    // Show the beam once the animated socket has reached its point of origin.
+                    float width = Mth.clamp(age - LaserAim.RAISE_TICKS, 0, 1);
+                    if (hold == 1 && width > 0) {
+                        var drawn = clipBeam(player, channel.beam, new Segment(muzzle, end), width);
+                        if (drawn != null) meshes.add(drawn);
+                    }
+                }
+            }
+        }
+        avatar.setData(LaserCastingPose.FIRST_PERSON_CASTING,
+                new LaserCastingPose.Casting(arm, reference.socket(), ray, age, hold, brightness, sway));
+    }
+
+    private static HumanoidArm castingArm(Player caster) {
+        return caster.isUsingItem() && SceptreItem.hasLaser(caster.getUseItem())
+                ? caster.getUsedItemHand().asArm(caster.getMainArm()) : null;
+    }
+
+    private static DrawnBeam clipBeam(Player caster, LaserBeamPayload beam, Segment line, float width) {
+        Vec3 direction = line.end().subtract(line.start()).normalize();
+        var hit = LaserAim.clip(caster.level(), caster, line.start(), line.end().add(direction.scale(1.0E-4)));
+        boolean blocked = hit.getType() == HitResult.Type.BLOCK;
+        Vec3 end = blocked ? hit.getLocation() : line.end();
+        if (line.start().distanceToSqr(end) < 1.0E-6) return null;
+        return new DrawnBeam(beam, new Segment(line.start(), end), blocked, width);
     }
 
     private static void setCastingPose(AvatarRenderState avatar, Map<Integer, LaserCastingPose.Casting> poses) {
@@ -180,15 +305,15 @@ final class LaserRenderer {
         Vec3 camera = context.levelState().cameraRenderState.pos;
         for (var drawn : state.beams()) {
             var beam = drawn.beam();
-            Vec3 start = beam.start().subtract(camera);
-            Vec3 end = beam.end().subtract(camera);
+            Vec3 start = drawn.line().start().subtract(camera);
+            Vec3 end = drawn.line().end().subtract(camera);
             context.submitNodeCollector().submitCustomGeometry(context.poseStack(), RenderTypes.beaconBeam(TEXTURE, true),
-                    (pose, vertices) -> render(pose, vertices, start, end, beam, drawn.width(), state.time()));
+                    (pose, vertices) -> render(pose, vertices, start, end, beam, drawn.width(), state.time(), drawn.blocked()));
         }
     }
 
     private static void render(PoseStack.Pose pose, VertexConsumer vertices, Vec3 start, Vec3 end,
-                               LaserBeamPayload beam, float width, double time) {
+                               LaserBeamPayload beam, float width, double time, boolean blocked) {
         double length = start.distanceTo(end);
         if (length < 0.001) return;
         Vec3 direction = end.subtract(start).scale(1.0 / length);
@@ -201,11 +326,11 @@ final class LaserRenderer {
         int core = ARGB.srgbLerp(0.82F, tint, 0xFFFFFFFF);
         int[] colors = {ARGB.transparent(tint), ARGB.color(152, tint), ARGB.color(248, core),
                 ARGB.color(152, tint), ARGB.transparent(tint)};
-        Vec3 fadeStart = beam.blocked() ? end : end.subtract(direction.scale(Math.min(0.85, length * 0.4)));
+        Vec3 fadeStart = blocked ? end : end.subtract(direction.scale(Math.min(0.85, length * 0.4)));
         Vec3 litStart = start.add(direction.scale(Math.min(0.32, length * 0.2)));
         ribbon(pose, vertices, start, litStart, radius, colors, 0, 1, 0.05F);
         ribbon(pose, vertices, litStart, fadeStart, radius, colors, 1, 1);
-        if (!beam.blocked()) ribbon(pose, vertices, fadeStart, end, radius, colors, 1, 0);
+        if (!blocked) ribbon(pose, vertices, fadeStart, end, radius, colors, 1, 0);
 
         double narrowLength = start.distanceTo(litStart);
         double pulseLength = length - narrowLength;
@@ -218,7 +343,7 @@ final class LaserRenderer {
         ribbon(pose, vertices, pulseStart, pulseCenter, pulseWidth, colors, 0, strength);
         ribbon(pose, vertices, pulseCenter, pulseEnd, pulseWidth, colors, strength, 0);
 
-        if (beam.blocked()) {
+        if (blocked) {
             Vec3 center = end.subtract(direction.scale(0.014));
             Vec3 view = center.normalize();
             Vec3 vertical = view.cross(radius).normalize().scale(beam.diameter() * width * 0.67);

@@ -1,8 +1,18 @@
 package sceptre;
 
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class LaserAim {
     public static final float STAFF_SCALE = 0.99F;
@@ -43,6 +53,19 @@ public final class LaserAim {
         double length = direction.length();
         return !muzzleBlocked && length > 1.0E-5
                 && direction.dot(forward) >= length * (firing ? KEEP_FIRING : RESUME_FIRING);
+    }
+
+    public static BlockHitResult clip(BlockGetter level, Player caster, Vec3 from, Vec3 to) {
+        return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster) {
+            @Override
+            public VoxelShape getBlockShape(BlockState state, BlockGetter level, BlockPos pos) {
+                if (!state.is(Blocks.TINTED_GLASS) && !state.is(ConventionalBlockTags.GLASS_BLOCKS_TINTED)
+                        && (state.is(ConventionalBlockTags.GLASS_BLOCKS) || state.is(ConventionalBlockTags.GLASS_PANES))) {
+                    return Shapes.empty();
+                }
+                return super.getBlockShape(state, level, pos);
+            }
+        });
     }
 
     private static Vec3 direction(Vec3 forward, Vec3 outside, float pitch, float turn) {

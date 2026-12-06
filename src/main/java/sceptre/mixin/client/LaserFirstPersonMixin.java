@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import sceptre.SceptreItem;
 import sceptre.client.LaserCastingPose;
 
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
@@ -20,6 +21,7 @@ abstract class LaserFirstPersonMixin {
     private void sceptre$placeCastingStaff(PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands,
             float partialTick, float pitch, InteractionHand hand, float swing, ItemStack stack,
             float equip, PoseStack pose, SubmitNodeCollector collector, int light, CallbackInfo ci) {
+        if (!SceptreItem.hasLaser(stack)) return;
         var avatar = player.avatarRenderState;
         var item = hand == InteractionHand.MAIN_HAND ? hands.mainHandRenderState : hands.offHandRenderState;
         LaserCastingPose.placeFirstPersonItem(avatar, hand.asArm(avatar.mainArm), item, pose);

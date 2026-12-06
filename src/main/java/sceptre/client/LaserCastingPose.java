@@ -18,6 +18,7 @@ import sceptre.LaserAim;
 
 public final class LaserCastingPose {
     static final RenderStateDataKey<Casting> CASTING = RenderStateDataKey.create();
+    static final RenderStateDataKey<Casting> FIRST_PERSON_CASTING = RenderStateDataKey.create();
     private static final RenderStateDataKey<Matrix4fc> FIRST_PERSON_POSE = RenderStateDataKey.create();
     private static final RenderStateDataKey<ThirdPersonPose> THIRD_PERSON_POSE = RenderStateDataKey.create();
 
@@ -43,7 +44,7 @@ public final class LaserCastingPose {
         var avatar = level.playerRenderState.avatarRenderState;
         var camera = level.cameraRenderState;
         if (avatar == null || camera == null || !camera.isFirstPerson) return;
-        var casting = avatar.getData(CASTING);
+        var casting = avatar.getData(FIRST_PERSON_CASTING);
         if (casting == null) return;
 
         // Project the same point through the world projection, including camera bob.
@@ -56,8 +57,7 @@ public final class LaserCastingPose {
         var farther = LaserStaffPose.project(worldToClip, vector(casting.socket().add(casting.ray())), hudSlope, aspect);
         var ray = farther == null || casting.ray().lengthSqr() == 0 ? new Vector3f() : farther.sub(muzzle).normalize();
         float side = casting.arm() == HumanoidArm.RIGHT ? 1 : -1;
-        float raise = LaserAim.raiseProgress(casting.age());
-        float tilt = (float) Math.toRadians(Mth.lerp(raise, 17, 44)) + casting.sway();
+        float tilt = (float) Math.toRadians(44) + casting.sway();
         var shaft = new Vector3f(-side * 0.21F, (float) Math.cos(tilt), -(float) Math.sin(tilt)).normalize();
         var rail = new Vector3f(side, 0, 0.55F);
         // Give wider world FOVs the same separation between the crosshair and the socket edges.
@@ -69,7 +69,7 @@ public final class LaserCastingPose {
 
     public static void placeFirstPersonItem(AvatarRenderState avatar, HumanoidArm arm,
                                             ItemStackRenderState item, PoseStack pose) {
-        placeItem(avatar, arm, item, pose, avatar.getData(FIRST_PERSON_POSE));
+        placeItem(avatar.getData(FIRST_PERSON_CASTING), arm, item, pose, avatar.getData(FIRST_PERSON_POSE), true);
     }
 
     public static void prepareThirdPerson(AvatarRenderState avatar, HumanoidModel<?> model, PoseStack rootPose) {
@@ -138,14 +138,13 @@ public final class LaserCastingPose {
     public static void placeThirdPersonItem(AvatarRenderState avatar, HumanoidArm arm,
                                             ItemStackRenderState item, PoseStack pose) {
         var casting = avatar.getData(THIRD_PERSON_POSE);
-        placeItem(avatar, arm, item, pose, casting == null ? null : casting.item());
+        placeItem(avatar.getData(CASTING), arm, item, pose, casting == null ? null : casting.item(), false);
     }
 
-    private static void placeItem(AvatarRenderState avatar, HumanoidArm arm, ItemStackRenderState item,
-                                  PoseStack pose, Matrix4fc target) {
+    private static void placeItem(Casting casting, HumanoidArm arm, ItemStackRenderState item,
+                                  PoseStack pose, Matrix4fc target, boolean firstPerson) {
         var socket = item.getData(SocketModel.SOCKET_LAYER);
         if (socket == null) return;
-        var casting = avatar.getData(CASTING);
         if (casting == null || casting.arm() != arm) {
             socket.setBrightness(1);
             return;
@@ -159,11 +158,21 @@ public final class LaserCastingPose {
         Matrix4fc transform = target;
         if (casting.hold() < 1) {
             var current = new Matrix4f(pose.last().pose()).mul(display.pose());
-            transform = blend(current, target, casting.hold());
+            transform = firstPerson ? blendGrip(current, target, casting.hold()) : blend(current, target, casting.hold());
         }
         pose.setIdentity();
         pose.mulPose(transform);
         pose.mulPose(display.pose().invert());
+    }
+
+    private static Matrix4f blendGrip(Matrix4fc idle, Matrix4fc casting, float amount) {
+        // Move the palm between the two poses, rotating the shaft around the point it is holding.
+        var idleGrip = new Vector3f(0.5F, 2 / 16F, 0.5F);
+        var castingGrip = new Vector3f(0.5F, 6.5F / 16, 0.5F);
+        var palm = idle.transformPosition(idleGrip, new Vector3f())
+                .lerp(casting.transformPosition(castingGrip, new Vector3f()), amount);
+        var grip = idleGrip.lerp(castingGrip, amount);
+        return blend(idle, casting, amount).setTranslation(palm).translate(-grip.x, -grip.y, -grip.z);
     }
 
     private static Matrix4f blend(Matrix4fc idle, Matrix4fc casting, float amount) {
