@@ -30,6 +30,7 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.level.Level;
 
 public final class SceptreItem extends Item {
+    private static final int LASER_USE_DURATION = 72_000;
     private record Loadout(ItemAttributeModifiers attributes, ProjectileTraits traits, int cooldownTicks,
                            PotionContents meleeEffects, PotionContents projectileEffects, SceptreLaser.Profile laser) {
         Loadout(ItemAttributeModifiers attributes, ProjectileTraits traits, int cooldownTicks,
@@ -124,6 +125,10 @@ public final class SceptreItem extends Item {
         }
     }
 
+    public static boolean hasLaser(ItemStack stack) {
+        return stack.getItem() instanceof SceptreItem && laserFor(stack) != null;
+    }
+
     private static SceptreLaser.Profile laserFor(ItemStack stack) {
         var stored = stack.get(SOCKET);
         var loadout = stored == null ? null : loadoutFor(stored.item().value());
@@ -132,7 +137,7 @@ public final class SceptreItem extends Item {
 
     @Override
     public int getUseDuration(ItemStack stack, LivingEntity user) {
-        return laserFor(stack) != null ? 72000 : super.getUseDuration(stack, user);
+        return laserFor(stack) != null ? LASER_USE_DURATION : super.getUseDuration(stack, user);
     }
 
     @Override
@@ -143,7 +148,7 @@ public final class SceptreItem extends Item {
             return;
         }
         if (level instanceof ServerLevel server && user instanceof ServerPlayer player) {
-            SceptreLaser.cast(server, player, laser);
+            SceptreLaser.cast(server, player, laser, LASER_USE_DURATION - remainingTicks);
         }
     }
 
