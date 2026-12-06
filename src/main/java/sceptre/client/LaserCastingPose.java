@@ -60,7 +60,9 @@ public final class LaserCastingPose {
         float tilt = (float) Math.toRadians(Mth.lerp(raise, 17, 44)) + casting.sway();
         var shaft = new Vector3f(-side * 0.21F, (float) Math.cos(tilt), -(float) Math.sin(tilt)).normalize();
         var rail = new Vector3f(side, 0, 0.55F);
-        float size = 0.91F * (1 + 0.04F * Math.max(0, 1 - Math.abs(casting.age() - 3) / 2));
+        // Give wider world FOVs the same separation between the crosshair and the socket edges.
+        float fovScale = Mth.clamp(0.25F + worldProjection.m11() * 0.525F, 0.69F, 1);
+        float size = 0.88F * fovScale * (1 + 0.04F * Math.max(0, 1 - Math.abs(casting.age() - 3) / 2));
         var staff = LaserStaffPose.atSocket(muzzle, shaft, rail, ray, size);
         avatar.setData(FIRST_PERSON_POSE, new Matrix4f(camera.viewRotationMatrix).invert().mul(staff));
     }

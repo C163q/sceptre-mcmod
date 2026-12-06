@@ -22,10 +22,10 @@ public final class LaserAim {
         int side = arm == HumanoidArm.RIGHT ? 1 : -1;
         Vec3 forward = Vec3.directionFromRotation(0, yaw);
         Vec3 outside = new Vec3(-forward.z, 0, forward.x).scale(side);
-        Vec3 shoulder = outside.scale(5 / 16.0).add(0, crouching ? -0.28 : -0.30, 0);
+        Vec3 shoulder = outside.scale(6.6 / 16).add(0, crouching ? -0.31 : -0.33, 0);
         Vec3 reach = direction(forward, outside, Mth.lerp(raise, 76, aimPitch + 15), -6 * raise);
         float gripY = Mth.lerp(raise, 2, 6.5F) / 16;
-        Vec3 shaft = direction(forward, outside, Mth.lerp(raise, -84, aimPitch - 22), Mth.lerp(raise, 28, 2));
+        Vec3 shaft = direction(forward, outside, Mth.lerp(raise, -62, aimPitch - 22), Mth.lerp(raise, 14, -4));
         Vec3 grip = shoulder.add(reach.scale(0.495));
         Vec3 socket = grip.add(shaft.scale((SOCKET_Y - gripY) * STAFF_SCALE))
                 .subtract(direction(forward, outside, aimPitch, 0).scale(recoil(age)));
@@ -35,7 +35,7 @@ public final class LaserAim {
 
     public static float raiseProgress(float age) {
         float t = 1 - Mth.clamp(age / RAISE_TICKS, 0, 1);
-        return 1 - t * t * t;
+        return 1 - t * t;
     }
 
     static boolean focused(Vec3 forward, Vec3 muzzle, Vec3 aim, boolean firing, boolean muzzleBlocked) {

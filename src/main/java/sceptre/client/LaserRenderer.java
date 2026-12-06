@@ -38,12 +38,14 @@ final class LaserRenderer {
         float brightnessAtChange = 1;
         float targetBrightness = 1;
         boolean wasHeld;
+        boolean timedOut;
         Vec3 socketOffset;
 
         void receive(LaserBeamPayload next, long tick) {
-            if (beam == null || next.age() < beam.age() || next.arm() != beam.arm()) {
+            if (beam == null || next.age() <= beam.age() || next.arm() != beam.arm()) {
                 releasedAt = Double.NaN;
                 wasHeld = false;
+                timedOut = false;
                 brightnessAtChange = targetBrightness = 1;
                 socketOffset = null;
             }
@@ -67,14 +69,17 @@ final class LaserRenderer {
         boolean animate(Player caster, double time) {
             boolean held = caster.isUsingItem() && SceptreItem.hasLaser(caster.getUseItem())
                     && caster.getUsedItemHand().asArm(caster.getMainArm()) == beam.arm();
-            if (held && Double.isNaN(releasedAt) && time - packetTick <= 4) {
+            boolean fresh = time - packetTick <= 4;
+            if (held && fresh && (Double.isNaN(releasedAt) || timedOut)) {
+                releasedAt = Double.NaN;
+                timedOut = false;
                 wasHeld = true;
                 socketOffset = beam.start().subtract(caster.position());
                 return true;
             }
             if (wasHeld && Double.isNaN(releasedAt)) {
                 releasedAt = time;
-                changeBrightness(1, time);
+                timedOut = held && !fresh;
             }
             return false;
         }
@@ -137,7 +142,7 @@ final class LaserRenderer {
             Vec3 ray = beam.end().subtract(beam.start()).normalize();
             float sway = firing ? energySway(age, beam.color()) : 0;
             poses.put(caster.getId(), new LaserCastingPose.Casting(beam.arm(),
-                    socket.subtract(levelState.cameraRenderState.pos), ray, age, hold, channel.brightness(time), sway));
+                    socket.subtract(levelState.cameraRenderState.pos), ray, age, hold, Mth.lerp(hold, 1, channel.brightness(time)), sway));
             if (firing) meshes.add(new DrawnBeam(beam, Mth.lerp(Mth.clamp(age / 2, 0, 1), 0.28F, 1)));
         }
 
@@ -202,11 +207,13 @@ final class LaserRenderer {
         ribbon(pose, vertices, litStart, fadeStart, radius, colors, 1, 1);
         if (!beam.blocked()) ribbon(pose, vertices, fadeStart, end, radius, colors, 1, 0);
 
-        double pulse = ((time * 0.9) % length + length) % length;
+        double narrowLength = start.distanceTo(litStart);
+        double pulseLength = length - narrowLength;
+        double pulse = narrowLength + ((time * 0.9) % pulseLength + pulseLength) % pulseLength;
         Vec3 pulseCenter = start.add(direction.scale(pulse));
-        Vec3 pulseStart = start.add(direction.scale(Math.max(0, pulse - 0.7)));
+        Vec3 pulseStart = start.add(direction.scale(Math.max(narrowLength, pulse - 0.7)));
         Vec3 pulseEnd = start.add(direction.scale(Math.min(length, pulse + 0.25)));
-        float strength = (float) Math.min(0.55, Math.min(pulse, length - pulse) * 0.65);
+        float strength = (float) Math.min(0.55, Math.min(pulse - narrowLength, length - pulse) * 0.65);
         Vec3 pulseWidth = radius.scale(0.48);
         ribbon(pose, vertices, pulseStart, pulseCenter, pulseWidth, colors, 0, strength);
         ribbon(pose, vertices, pulseCenter, pulseEnd, pulseWidth, colors, strength, 0);
