@@ -6,6 +6,7 @@
   "client": [
     "client.LaserWorldProjectionMixin",
     "client.LaserHandSelectionMixin",
+    "client.LaserUseStartMixin",
     "client.LaserFirstPersonMixin",
     "client.LaserAvatarRendererMixin",
     "client.LaserCastingArmMixin",
