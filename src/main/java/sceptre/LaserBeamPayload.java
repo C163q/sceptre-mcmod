@@ -26,6 +26,10 @@ public record LaserBeamPayload(int casterId, HumanoidArm arm, int age, Vec3 star
             ByteBufCodecs.BOOL, LaserBeamPayload::blocked,
             LaserBeamPayload::new);
 
+    public boolean raising() {
+        return age < LaserAim.RAISE_TICKS;
+    }
+
     @Override
     public Type<LaserBeamPayload> type() {
         return TYPE;

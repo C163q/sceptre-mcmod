@@ -42,15 +42,19 @@ final class SceptreLaser {
         HumanoidArm arm = caster.getUsedItemHand().asArm(caster.getMainArm());
         var pose = LaserAim.pose(caster.getYRot(), caster.getXRot(), caster.getScale(), arm, caster.isCrouching(), age);
         Vec3 muzzle = eye.add(pose.socket());
+        if (age < LaserAim.RAISE_TICKS) {
+            syncIdle(caster, profile, arm, age, muzzle);
+            return;
+        }
+
         boolean muzzleBlocked = LaserAim.clip(level, caster, eye, muzzle).getType() == HitResult.Type.BLOCK;
         Vec3 aimLimit = eye.add(forward.scale(profile.range() + pose.socket().length()));
         Vec3 aimPoint = muzzleBlocked ? muzzle : findAimPoint(level, caster, eye, aimLimit);
         boolean firing = LaserAim.focused(forward, muzzle, aimPoint,
-                age == 0 || caster.getAttachedOrElse(FIRING, true), muzzleBlocked);
+                age == LaserAim.RAISE_TICKS || caster.getAttachedOrElse(FIRING, true), muzzleBlocked);
         caster.setAttached(FIRING, firing);
         if (!firing) {
-            sync(caster, new LaserBeamPayload(caster.getId(), arm, age, muzzle, muzzle, profile.color(),
-                    profile.diameter(), false, false));
+            syncIdle(caster, profile, arm, age, muzzle);
             return;
         }
 
@@ -58,6 +62,8 @@ final class SceptreLaser {
         var blockHit = LaserAim.clip(level, caster, muzzle, limit);
         Vec3 end = blockHit.getLocation();
         boolean blocked = blockHit.getType() == HitResult.Type.BLOCK;
+        sync(caster, new LaserBeamPayload(caster.getId(), arm, age, muzzle, end, profile.color(),
+                profile.diameter(), true, blocked));
 
         var damageType = level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DAMAGE_TYPE);
         var damageSource = new DamageSource(damageType, caster);
@@ -69,8 +75,6 @@ final class SceptreLaser {
             }
             target.hurtServer(level, damageSource, profile.damage());
         }
-
-        sync(caster, new LaserBeamPayload(caster.getId(), arm, age, muzzle, end, profile.color(), profile.diameter(), true, blocked));
     }
 
     private static Vec3 findAimPoint(ServerLevel level, ServerPlayer caster, Vec3 eye, Vec3 limit) {
@@ -94,6 +98,11 @@ final class SceptreLaser {
 
     private static Vec3 intersection(AABB bounds, Vec3 start, Vec3 end) {
         return bounds.contains(start) ? start : bounds.clip(start, end).orElse(null);
+    }
+
+    private static void syncIdle(ServerPlayer caster, Profile profile, HumanoidArm arm, int age, Vec3 muzzle) {
+        sync(caster, new LaserBeamPayload(caster.getId(), arm, age, muzzle, muzzle, profile.color(),
+                profile.diameter(), false, false));
     }
 
     private static void sync(ServerPlayer caster, LaserBeamPayload payload) {

@@ -64,7 +64,7 @@ final class LaserRenderer {
                 socketOffset = null;
                 sampled = null;
             }
-            changeBrightness(next.firing() ? 1 : 0.40F, tick);
+            changeBrightness(next.raising() || next.firing() ? 1 : 0.40F, tick);
             beam = next;
             packetTick = tick;
         }
@@ -93,6 +93,14 @@ final class LaserRenderer {
 
         float age(double time) {
             return (float) Math.max(0, time - startedAt);
+        }
+
+        float width(double time) {
+            return Mth.lerp(Mth.clamp(age(time) - LaserAim.RAISE_TICKS, 0, 1), 0.28F, 1);
+        }
+
+        boolean isHeld() {
+            return wasHeld && Double.isNaN(releasedAt);
         }
 
         void changeBrightness(float target, double time) {
@@ -215,7 +223,7 @@ final class LaserRenderer {
             poses.put(caster.getId(), new LaserCastingPose.Casting(beam.arm(),
                     socket.subtract(camera.pos), ray, age, hold, Mth.lerp(hold, 1, channel.brightness(time)), sway));
             if (firing && (!inFirstPerson || local.id != caster.getId())) {
-                var drawn = clipBeam(caster, beam, line, Mth.lerp(Mth.clamp(age / 2, 0, 1), 0.28F, 1));
+                var drawn = clipBeam(caster, beam, line, channel.width(time));
                 if (drawn != null) meshes.add(drawn);
             }
         }
@@ -234,6 +242,11 @@ final class LaserRenderer {
                                     CameraRenderState camera, double time, List<DrawnBeam> meshes) {
         var arm = firstPerson.arm;
         float age = firstPerson.age;
+        var channel = received.get(avatar.id);
+        boolean sameArm = channel != null && channel.beam.arm() == arm;
+        boolean raised = sameArm && channel.isHeld() && !channel.beam.raising();
+        // The server confirms the end of the raise, including when a render frame was skipped.
+        if (raised) firstPerson.progress = 1;
         float hold = smoothstep(firstPerson.progress);
         // The local muzzle follows the rendered camera between server snapshots.
         var reference = LaserAim.pose(camera.yRot, camera.xRot, player.getScale(), arm,
@@ -241,10 +254,9 @@ final class LaserRenderer {
         Vec3 ray = Vec3.ZERO;
         float brightness = 1;
         float sway = 0;
-        var channel = received.get(avatar.id);
-        if (channel != null && channel.beam.arm() == arm) {
+        if (sameArm) {
             brightness = Mth.lerp(hold, 1, channel.brightness(time));
-            if (castingArm(player) == arm && time - channel.packetTick <= 4 && channel.beam.firing()) {
+            if (raised && channel.beam.firing()) {
                 Vec3 muzzle = camera.pos.add(reference.socket());
                 Vec3 end = channel.lineAt(time).end();
                 Vec3 direction = end.subtract(muzzle);
@@ -252,12 +264,8 @@ final class LaserRenderer {
                         && LaserAim.clip(player.level(), player, camera.pos, muzzle).getType() != HitResult.Type.BLOCK) {
                     ray = direction.normalize();
                     sway = energySway(age, channel.beam.color());
-                    // Show the beam once the animated socket has reached its point of origin.
-                    float width = Mth.clamp(age - LaserAim.RAISE_TICKS, 0, 1);
-                    if (hold == 1 && width > 0) {
-                        var drawn = clipBeam(player, channel.beam, new Segment(muzzle, end), width);
-                        if (drawn != null) meshes.add(drawn);
-                    }
+                    var drawn = clipBeam(player, channel.beam, new Segment(muzzle, end), channel.width(time));
+                    if (drawn != null) meshes.add(drawn);
                 }
             }
         }
