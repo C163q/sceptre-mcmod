@@ -1,0 +1,33 @@
+# 权杖装填与能力分配
+
+[权杖](../../player/items/sceptre.md)的装填状态由物品堆栈上的 `sceptre:socket` 保存。[SceptreItem](../../../src/main/java/sceptre/SceptreItem.java) 的 `loadoutFor` 根据装入的物品选择 `Loadout`。能否装填、主手属性、命中药效和使用键能力都从这里查找。
+
+## 注册与获取
+
+[SceptreMod](../../../src/main/java/sceptre/SceptreMod.java) 注册数据组件、物品和实体，通过 Fabric 创造标签页事件把权杖插在重锤后、魔法弹射物插在风弹后。其他模组也能调整同一标签页的顺序。生存模式使用[有序合成配方](../../../src/main/resources/data/sceptre/recipe/sceptre.json)，[解锁进度](../../../src/main/resources/data/sceptre/advancement/recipes/combat/sceptre.json)在玩家获得下界之星时将配方加入配方书。
+
+## 装填、卸下与显示
+
+1. 空杖在主手时，`use` 检查副手物品。服务端用 `ItemStackTemplate` 保存一件物品及其组件，再从副手扣除一件。对不支持的方块返回 `CONSUME`，防止副手继续执行放置操作。箱子等目标的原版交互优先。
+2. 客户端从同一组件读取物品提示和[杖头模型](../../../src/main/java/sceptre/client/SocketModel.java)。方块按默认状态绘制，位置和缩放见[权杖模型与握姿](../modelling/sceptre.md)。
+3. [换手处理](../../../src/main/java/sceptre/mixin/SwapHandMixin.java)收到交换主副手操作时，调用 `unloadIntoEmptyHand`。只有成功把装填物还原到空手时才取消原版换手，同时停止持续使用。
+
+## 主手属性与近战
+
+[属性处理](../../../src/main/java/sceptre/mixin/SceptreAttributeMixin.java)覆盖 `ItemStack.forEachModifier` 的两个重载，分别影响装备属性和物品提示。`modifiersFor` 只在原修饰符与空杖默认值相同时套用装填规则。配置 `combatAttributes` 时传入面板总值，方法内部会扣除玩家的基础值。
+
+普通近战通过 `hurtEnemy` 施加命中效果。[草方块触碰](../../../src/main/java/sceptre/mixin/HealingTouchMixin.java)在原版接受攻击目标后、创建伤害来源前调用 `tryHealingTouch`，给予生命恢复并取消后续攻击。使用草方块技能时，服务端将模板的物品换为泥土，保留数量和组件补丁。后续查询立即按泥土选取能力。
+
+## 发射与冷却
+
+弹射类装填物用实际装入的物品类型设置外形，把特性和命中药效交给[魔法弹射物](magic-projectile.md)。权杖配置的是实际药效时长，发射时将时长倍率设为 1。
+
+发射后，`use` 用权杖和该装填物的 `cooldownTicks` 启动原版冷却。同一玩家的权杖共享倒计时，换杖、换装填物或卸下都保留已启动的冷却。长按由原版客户端重复使用，实际发射间隔还受原版输入节奏影响。持续照射的起止条件见[激光](laser.md)。
+
+## 新增装填物与验证
+
+- 在 `loadoutFor` 中匹配物品或方块标签。单个方块有独立能力时，把它放在可能覆盖它的标签判断之前。检查 `use` 的分支，当前普通装填物默认发射弹射物。
+- 按[玩家指南的主题划分](../documentation.md#玩家指南的主题划分)更新首页、[装填物图鉴](../../player/blocks/README.md)和详情，核对提示与实际近战属性。测试可装填与不可装填的方块、另一只手被占用时的换手，以及改名方块重进存档后卸下的名称和数量。
+- 发射后立即换杖或卸下，检查冷却遮罩。涉及转化时，再核对转化后的面板、技能和卸下物品。
+
+[开发文档索引](../README.md)
