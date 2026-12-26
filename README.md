@@ -5,7 +5,7 @@
 ## 安装
 
 1. 准备 Minecraft Java 版 **26.3** 实例，安装 Fabric Loader **0.20.1**，使用 Java **25** 或更高版本运行。
-2. 准备权杖模组 JAR。如果手头只有源码，可按[构建说明](docs/development/workflow.md#构建和试用)生成 JAR，产物位于 `build/libs/`。
+2. 准备权杖模组 JAR。如果手头只有源码，可按[构建说明](docs/development/setup.md#构建)生成 JAR，产物位于 `build/libs/`。
 3. 将模组 JAR 和适用于 26.3 的 Fabric API 放入该实例的 `mods/` 目录，再启动游戏。本项目使用的 Fabric API 版本为 `0.167.0+26.3`。
 
 ## 试用第一根权杖

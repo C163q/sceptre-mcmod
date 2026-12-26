@@ -1,10 +1,10 @@
 # 开发流程
 
-本项目面向 Minecraft Java Edition 26.3 和 Fabric Loader 0.20.1。Mod 的目标是让玩家在权杖上装入不同方块并获得对应效果。当前版本提供可装卸方块的权杖，以及可单独投掷的魔法弹射物。
+本项目提供可装卸方块的权杖，以及可单独投掷的魔法弹射物。目标版本、工程依赖和实机试用步骤见[工程环境与构建](setup.md)。
 
 ## 工程布局
 
-根目录是 Gradle / Fabric Loom 工程。[SceptreMod.java](../../src/main/java/sceptre/SceptreMod.java) 在通用入口注册物品。[客户端物品定义](../../src/main/resources/assets/sceptre/items/sceptre.json) 指向[游戏模型](../../src/main/resources/assets/sceptre/models/item/sceptre.json)。修改造型或展示变换时，在 [Blockbench 源模型](../../models/sceptre/sceptre.bbmodel) 中编辑，再将 Java 模型导出到游戏模型的位置。构建会将源模型同目录的 PNG 打包到物品纹理目录。
+根目录是 Gradle / Fabric Loom 工程。模型文件、贴图打包和第三人称休闲握姿见[权杖模型与握姿](modelling/sceptre.md)。
 
 ## 权杖与魔法弹射物
 
@@ -30,34 +30,6 @@
 
 [信号查询](../../src/main/java/sceptre/mixin/LaserRedstoneSignalMixin.java)在 `SignalGetter.getSignal` 和 `getDirectSignal` 中合并原版信号与命中面收到的 15 级输入。查询方向从接收方指向信号源，因此接收方位置为 `source.relative(face.getOpposite())`。由原版判断导体传播、红石线衰减和元件延时。中继器锁定和比较器侧面输入还会检查实际相邻方块的类型。
 
-## 调整第三人称休闲握姿
-
-以握点为原点，+X 沿手臂从肩指向手，+Y 垂直于手臂表面并指向铁剑剑尖所在的一侧，+Z 从身体指向持杖手外侧。坐标随手臂运动。右手持杖时这三个方向构成右手系，左手持杖时按身体左右镜像。
-
-在仓库根目录用 Python 3 运行[握姿调整脚本](../../tools/set_grip.py)，同时更新 Blockbench 源模型和游戏模型。当前姿态可以用下面的命令重现。
-
-```sh
-python3 tools/set_grip.py --tilt 30 --twist 15 --shift-x 1
-```
-
-- `--tilt` 是杖柄在 xOy 平面内从 +Y 向 −X 的倾角。设为 0 时杖柄指向 +Y，正值让杖头偏向肩，负值让它偏向手指。
-- `--twist` 是杖头绕杖柄的转角。设为 0 时，弯框的侧梁在 +Z 一侧。正值使侧梁从外侧转向 −X，负值转向 +X。改变这个角度时握点与杖柄方向固定。
-- `--shift-x` 以掌心为零点，沿手臂的 X 轴平移整根杖。正值移向指尖，负值移向肩。单位是模型单位（1/16 格），可用小数。省略时取 0。
-
-每次传入两个角度，单位为度。试姿态时可先固定一个参数，只把另一个改动 5°。按下节重新构建，用新 JAR 替换实例里的权杖 Mod，重启后从侧面看杖柄倾角，从前方看弯框朝向。
-
-## 构建和试用
-
-使用支持 Java 25 编译目标的 JDK，从仓库根目录运行 Gradle Wrapper。以 Linux 或 macOS 的终端为例：
-
-```sh
-./gradlew build
-```
-
-Windows 使用 `gradlew.bat build`。首次构建需要联网下载 Gradle 和依赖。构建产物位于 `build/libs/`。依赖版本见 [build.gradle](../../build.gradle)。
-
-将 Mod JAR 和对应 Minecraft 版本的 Fabric API 安装到目标 Fabric 实例的 `mods/` 目录。启动游戏，进入允许命令的世界，执行 `/give @s sceptre:sceptre`，选中权杖并切换视角检查握持效果。简体中文下物品名为“权杖”。
-
 ## 从任务到提交
 
 1. **确定起点。** 查看 `git status --short --branch`，识别已有改动。把用户要求转成可观察的验收条件。涉及 Minecraft 或 Fabric 接口时，查阅[调研目录](../research/)中已有的相关记录，并对照目标版本的资源、类或官方接口核实。
@@ -71,5 +43,5 @@ Windows 使用 `gradlew.bat build`。首次构建需要联网下载 Gradle 和�
 | 改动 | 验证方法与通过条件 |
 | --- | --- |
 | 文档或目录 | 从文档入口沿相对链接找到目标。对照实际文件或命令核实说明。改动本机配置约定时，用 `git check-ignore -v docs/local.md .tmp/probe` 确认忽略规则。 |
-| 杖体或贴图 | 用 Blockbench 打开 [sceptre.bbmodel](../../models/sceptre/sceptre.bbmodel)，旋转检查杖头开口、金箍与贴图，再导出 Minecraft Java 模型。核对导出模型引用的纹理和同目录 PNG。装入物的中心取自源模型的 `block_socket` 分组，当前预留空间能容纳边长 6 个模型单位的方块。 |
-| 游戏代码或打包资源 | 构建 Mod，确认产出的 JAR 含本次变更，在目标版本的开发实例或独立测试存档中通过玩家实际入口验证。物品注册检查能否取得物品，渲染改动检查物品栏与手持视图；涉及装入、取出或持久化时，实际操作并重新进入世界核对状态。记录测试版本、操作和结果。 |
+| 杖体或贴图 | 按[模型检查步骤](modelling/sceptre.md#检查效果)核对导出资源、装填位置和左右手展示。 |
+| 游戏代码或打包资源 | [构建并试用](setup.md)，确认产出的 JAR 含本次变更，在目标版本的开发实例或独立测试存档中通过玩家实际入口验证。物品注册检查能否取得物品，渲染改动检查物品栏与手持视图；涉及装入、取出或持久化时，实际操作并重新进入世界核对状态。记录测试版本、操作和结果。 |
