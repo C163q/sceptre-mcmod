@@ -31,8 +31,10 @@ record SocketModel() implements ItemModel.Unbaked {
     static final MapCodec<SocketModel> CODEC = MapCodec.unit(new SocketModel());
     static final RenderStateDataKey<SocketLayer> SOCKET_LAYER = RenderStateDataKey.create();
 
-    record SocketLayer(ItemTransform display, LayerRenderState layer, int[] colors) {
+    record SocketLayer(ItemTransform display, LayerRenderState layer, Mesh mesh) {
         void setBrightness(float brightness) {
+            layer.setQuads(brightness > 1 ? mesh.lit() : mesh.quads());
+            var colors = mesh.tints();
             var tints = layer.tintLayers();
             for (int i = 0; i < colors.length; i++) tints.set(i, ARGB.scaleRGB(colors[i], brightness));
         }
@@ -64,7 +66,7 @@ record SocketModel() implements ItemModel.Unbaked {
             var layer = state.newLayer();
             state.appendModelIdentityElement(mesh);
             var itemTransform = displays.getTransform(display);
-            state.setData(SOCKET_LAYER, new SocketLayer(itemTransform, layer, mesh.tints()));
+            state.setData(SOCKET_LAYER, new SocketLayer(itemTransform, layer, mesh));
             layer.setItemTransform(itemTransform);
             layer.setLocalTransform(socket);
             layer.setUsesBlockLight(true);
@@ -80,17 +82,18 @@ record SocketModel() implements ItemModel.Unbaked {
         };
     }
 
-    private static BakedQuad tintOrWhite(BakedQuad quad, int plain) {
+    private static BakedQuad withMaterial(BakedQuad quad, int plain, boolean lit) {
         var material = quad.materialInfo();
-        if (material.isTinted() && material.tintIndex() < plain) return quad;
+        int index = material.isTinted() && material.tintIndex() < plain ? material.tintIndex() : plain;
+        if (!lit && index == material.tintIndex()) return quad;
         var tinted = new BakedQuad.MaterialInfo(material.sprite(), material.layer(), material.itemRenderType(),
-                material.itemGlintRenderType(), material.itemGlintSpecialRenderType(), plain,
-                material.shadeDirectionOverride(), material.lightEmission());
+                material.itemGlintRenderType(), material.itemGlintSpecialRenderType(), index,
+                material.shadeDirectionOverride(), lit ? 15 : material.lightEmission());
         return new BakedQuad(quad.position0(), quad.position1(), quad.position2(), quad.position3(),
                 quad.packedUV0(), quad.packedUV1(), quad.packedUV2(), quad.packedUV3(), quad.direction(), tinted);
     }
 
-    private record Mesh(ItemQuads quads, Vector3fc[] extents, int[] tints, Material.Baked particle, boolean animated) {
+    private record Mesh(ItemQuads quads, ItemQuads lit, Vector3fc[] extents, int[] tints, Material.Baked particle, boolean animated) {
         static Mesh from(Block block) {
             var client = Minecraft.getInstance();
             var state = block.defaultBlockState();
@@ -107,8 +110,9 @@ record SocketModel() implements ItemModel.Unbaked {
             int plain = tints.length;
             tints = Arrays.copyOf(tints, plain + 1);
             tints[plain] = 0xFFFFFFFF;
-            quads.replaceAll(quad -> tintOrWhite(quad, plain));
-            return new Mesh(ItemQuads.split(quads), CuboidItemModelWrapper.computeExtents(quads), tints, model.particleMaterial(),
+            quads.replaceAll(quad -> withMaterial(quad, plain, false));
+            var lit = ItemQuads.split(quads.stream().map(quad -> withMaterial(quad, plain, true)).toList());
+            return new Mesh(ItemQuads.split(quads), lit, CuboidItemModelWrapper.computeExtents(quads), tints, model.particleMaterial(),
                     model.hasMaterialFlag(BakedQuad.FLAG_ANIMATED));
         }
     }

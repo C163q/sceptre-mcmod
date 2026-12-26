@@ -2,7 +2,6 @@ package sceptre.client;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.renderer.entity.EntityRenderers;
-import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.client.renderer.item.ItemModels;
 import net.minecraft.resources.Identifier;
 import sceptre.SceptreMod;
@@ -12,7 +11,8 @@ public final class SceptreClient implements ClientModInitializer {
     public void onInitializeClient() {
         new LaserRenderer().register();
         ProjectileCasting.register();
-        EntityRenderers.register(SceptreMod.MAGIC_PROJECTILE_TYPE, ThrownItemRenderer::new);
+        ProjectileRenderer.register();
+        EntityRenderers.register(SceptreMod.MAGIC_PROJECTILE_TYPE, ProjectileRenderer::new);
         ItemModels.ID_MAPPER.put(Identifier.fromNamespaceAndPath("sceptre", "socket"), SocketModel.CODEC);
         ItemModels.ID_MAPPER.put(Identifier.fromNamespaceAndPath("sceptre", "appearance"), AppearanceModel.CODEC);
     }

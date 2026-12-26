@@ -15,6 +15,7 @@ import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import sceptre.LaserAim;
+import sceptre.SceptreItem;
 
 public final class CastingPose {
     static final RenderStateDataKey<Casting> CASTING = RenderStateDataKey.create();
@@ -45,12 +46,19 @@ public final class CastingPose {
         var camera = level.cameraRenderState;
         if (avatar == null || camera == null || !camera.isFirstPerson) return;
         var casting = avatar.getData(FIRST_PERSON_CASTING);
-        if (casting == null) return;
+        boolean shooting = SceptreItem.projectileCooldown(avatar.rightHandItemStack) > 0
+                || SceptreItem.projectileCooldown(avatar.leftHandItemStack) > 0;
+        if (casting == null && !shooting) return;
 
         // Project the same point through the world projection, including camera bob.
         var worldToClip = new Matrix4f(worldProjection).mul(camera.viewRotationMatrix);
         float aspect = (float) frame.windowRenderState.width / frame.windowRenderState.height;
         float hudSlope = (float) Math.tan(Math.toRadians(camera.hudFov) * 0.5);
+        if (shooting) {
+            avatar.setData(ProjectileRenderer.PROJECTION, new ProjectileRenderer.Projection(camera.viewRotationMatrix,
+                    new Matrix4f(worldToClip).invert(), hudSlope, aspect));
+        }
+        if (casting == null) return;
         var muzzle = LaserStaffPose.project(worldToClip, vector(casting.socket()), hudSlope, aspect);
         if (muzzle == null) return;
 
@@ -69,7 +77,7 @@ public final class CastingPose {
 
     public static void placeFirstPersonItem(AvatarRenderState avatar, HumanoidArm arm,
                                             ItemStackRenderState item, PoseStack pose) {
-        placeItem(avatar.getData(FIRST_PERSON_CASTING), arm, item, pose, avatar.getData(FIRST_PERSON_POSE), true);
+        placeItem(avatar, avatar.getData(FIRST_PERSON_CASTING), arm, item, pose, avatar.getData(FIRST_PERSON_POSE), true);
     }
 
     public static void prepareThirdPerson(AvatarRenderState avatar, HumanoidModel<?> model, PoseStack rootPose) {
@@ -83,6 +91,7 @@ public final class CastingPose {
                 arm, avatar.isCrouching, casting.age());
         var modelFromWorld = new Matrix4f(rootPose.last().pose()).invert();
         var swayAxis = vector(reference.rail()).normalize().negate();
+        if (casting.projectile() && arm == HumanoidArm.LEFT) swayAxis.negate();
         var shaft = vector(reference.shaft()).rotateAxis(casting.sway(), swayAxis.x, swayAxis.y, swayAxis.z).normalize();
         var staff = LaserStaffPose.atSocket(vector(casting.socket()), shaft, vector(reference.rail()),
                 vector(casting.ray()), LaserAim.STAFF_SCALE * avatar.scale);
@@ -138,28 +147,27 @@ public final class CastingPose {
     public static void placeThirdPersonItem(AvatarRenderState avatar, HumanoidArm arm,
                                             ItemStackRenderState item, PoseStack pose) {
         var casting = avatar.getData(THIRD_PERSON_POSE);
-        placeItem(avatar.getData(CASTING), arm, item, pose, casting == null ? null : casting.item(), false);
+        placeItem(avatar, avatar.getData(CASTING), arm, item, pose, casting == null ? null : casting.item(), false);
     }
 
-    private static void placeItem(Casting casting, HumanoidArm arm, ItemStackRenderState item,
+    private static void placeItem(AvatarRenderState avatar, Casting casting, HumanoidArm arm, ItemStackRenderState item,
                                   PoseStack pose, Matrix4fc target, boolean firstPerson) {
         var socket = item.getData(SocketModel.SOCKET_LAYER);
         if (socket == null) return;
-        if (casting == null || casting.arm() != arm) {
-            socket.setBrightness(1);
-            return;
-        }
-
-        socket.setBrightness(casting.brightness());
-        if (target == null) return;
-
+        boolean active = casting != null && casting.arm() == arm;
+        socket.setBrightness(active ? casting.brightness() : 1);
         var display = new PoseStack.Pose();
         socket.display().apply(arm == HumanoidArm.LEFT, display);
+        if (!active || target == null) {
+            ProjectileRenderer.recordSocket(avatar, arm, new Matrix4f(pose.last().pose()).mul(display.pose()), firstPerson);
+            return;
+        }
         Matrix4fc transform = target;
         if (casting.hold() < 1) {
             var current = new Matrix4f(pose.last().pose()).mul(display.pose());
             transform = firstPerson ? blendGrip(current, target, casting.hold()) : blend(current, target, casting.hold());
         }
+        if (casting.projectile()) ProjectileRenderer.recordSocket(avatar, arm, transform, firstPerson);
         pose.setIdentity();
         pose.mulPose(transform);
         pose.mulPose(display.pose().invert());

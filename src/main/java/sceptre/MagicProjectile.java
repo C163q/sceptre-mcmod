@@ -28,6 +28,7 @@ import net.minecraft.world.phys.Vec3;
 public final class MagicProjectile extends ThrowableItemProjectile {
     private static final EntityDataAccessor<List<ParticleOptions>> POTION_TRAIL =
             SynchedEntityData.defineId(MagicProjectile.class, EntityDataSerializers.PARTICLES);
+    private Vec3 displayOffset = Vec3.ZERO;
     private PotionContents potion = PotionContents.EMPTY;
     private float potionDurationScale = 1.0F;
     private ProjectileTraits traits = ProjectileTraits.EMPTY;
@@ -56,13 +57,30 @@ public final class MagicProjectile extends ThrowableItemProjectile {
         builder.define(POTION_TRAIL, List.of());
     }
 
+    // Client only. Both the rendered item and its potion particles start at the same socket.
+    public void setDisplayOffset(Vec3 offset) {
+        displayOffset = offset;
+    }
+
+    public float displayWeight(float partial) {
+        if (displayOffset == Vec3.ZERO || tickCount > 2) return 0;
+        return 1 - Math.max(0, tickCount - 1 + partial) / 2;
+    }
+
+    public Vec3 displayOffset(float partial) {
+        float weight = displayWeight(partial);
+        return weight == 0 ? Vec3.ZERO : displayOffset.scale(weight);
+    }
+
     @Override
     public void tick() {
         super.tick();
         if (level().isClientSide()) {
+            var offset = displayOffset(1);
             for (var particle : entityData.get(POTION_TRAIL)) {
                 for (int i = 0; i < 2; i++) {
-                    level().addParticle(particle, getRandomX(0.5), getRandomY(), getRandomZ(0.5), 0, 0, 0);
+                    level().addParticle(particle, getRandomX(0.5) + offset.x, getRandomY() + offset.y,
+                            getRandomZ(0.5) + offset.z, 0, 0, 0);
                 }
             }
         }

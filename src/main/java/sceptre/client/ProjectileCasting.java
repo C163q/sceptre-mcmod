@@ -30,6 +30,7 @@ public final class ProjectileCasting {
         ClientPlayNetworking.registerGlobalReceiver(ProjectileShotPayload.TYPE, (shot, context) -> {
             var local = context.player();
             reset(local.level());
+            ProjectileRenderer.shot(world, shot);
             if (shot.casterId() != local.getId() && world.getEntity(shot.casterId()) instanceof Player player) {
                 fire(player, shot.arm());
             }
@@ -41,6 +42,7 @@ public final class ProjectileCasting {
     private static void reset(Level level) {
         if (world == level) return;
         motions.clear();
+        ProjectileRenderer.reset();
         world = level;
     }
 
@@ -117,7 +119,7 @@ public final class ProjectileCasting {
             var socket = eye.add(reference.socket()).add(forward.scale(-0.065 * scale * recoil))
                     .add(up.scale(0.055 * scale * recoil));
             return new CastingPose.Casting(arm, socket, Vec3.ZERO, LaserAim.RAISE_TICKS,
-                    ease(progress), 1, -0.07F * recoil, true);
+                    ease(progress), lastFrame - fired < 1.5 ? 2 : 1, -0.07F * recoil, true);
         }
 
         private static float ease(float t) {
@@ -127,6 +129,7 @@ public final class ProjectileCasting {
 
     private static void extract(LevelExtractionContext context) {
         reset(context.level());
+        ProjectileRenderer.beginFrame(context.levelState().cameraRenderState.pos, world.getGameTime());
         if (motions.isEmpty()) return;
         var client = Minecraft.getInstance();
         var frame = context.levelState();
