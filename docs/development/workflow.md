@@ -8,7 +8,7 @@
 
 ## 权杖与魔法弹射物
 
-获取方式、操作、主手面板和特性数值统一维护在[玩家指南](../player/guide.md)。改动物品的使用方式、装填效果或特性时，同步核对指南中的数据和示例命令。
+从[玩家指南](../player/guide.md)进入物品、装填物和游戏机制各页。新增装填物时，按[主题划分](documentation.md#玩家指南的主题划分)更新首页、[装填物图鉴](../player/blocks/README.md)和对应详情。改动已有能力时，同步核对受影响的面板、机制说明和示例命令。
 
 - **获取与注册。** [通用入口](../../src/main/java/sceptre/SceptreMod.java)注册数据组件、物品与实体，并通过 Fabric 创造标签页事件指定两件物品的插入位置。其他模组可以继续调整顺序。权杖采用[有序合成配方](../../src/main/resources/data/sceptre/recipe/sceptre.json)，[解锁进度](../../src/main/resources/data/sceptre/advancement/recipes/combat/sceptre.json)在获得下界之星时将配方加入配方书。
 - **装卸与近战。** [SceptreItem.java](../../src/main/java/sceptre/SceptreItem.java) 的 `loadoutFor` 按物品或方块标签选择近战修饰符、弹射物特性、技能冷却及两种攻击的命中药效。造成伤害的近战在原版物品的 `hurtEnemy` 回调中施加效果。[草方块触碰](../../src/main/java/sceptre/mixin/HealingTouchMixin.java)在原版通过目标检查后、创建伤害来源前替换攻击，服务端施加生命恢复。草方块转成泥土时保留 `ItemStackTemplate` 的数量和组件补丁。装填、主手面板和发射共用此规则。服务端将装入的一件物品及其组件保存在 `sceptre:socket` 中，[换手处理](../../src/main/java/sceptre/mixin/SwapHandMixin.java)从中还原物品。客户端的[杖头模型](../../src/main/java/sceptre/client/SocketModel.java)将装入方块的默认状态模型缩放到杖头开口，并沿用杖体的展示变换。
