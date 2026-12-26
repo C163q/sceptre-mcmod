@@ -9,6 +9,8 @@ import java.util.Map;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -56,7 +58,7 @@ final class LaserRenderer {
         private double startedAt;
 
         void receive(LaserBeamPayload next, long tick) {
-            if (beam == null || next.age() <= beam.age() || next.arm() != beam.arm()) {
+            if (beam == null || next.pulse() || next.age() <= beam.age() || next.arm() != beam.arm()) {
                 releasedAt = Double.NaN;
                 wasHeld = false;
                 timedOut = false;
@@ -64,7 +66,7 @@ final class LaserRenderer {
                 socketOffset = null;
                 sampled = null;
             }
-            changeBrightness(next.raising() || next.firing() ? 1 : 0.40F, tick);
+            changeBrightness(next.raising() || next.firing() || next.focus().isPresent() ? 1 : 0.40F, tick);
             beam = next;
             packetTick = tick;
         }
@@ -96,6 +98,7 @@ final class LaserRenderer {
         }
 
         float width(double time) {
+            if (beam.pulse()) return (float) Mth.clamp((sampledAt + PULSE_TICKS - time) / 1.25, 0, 1);
             return Mth.lerp(Mth.clamp(age(time) - LaserAim.RAISE_TICKS, 0, 1), 0.28F, 1);
         }
 
@@ -115,9 +118,17 @@ final class LaserRenderer {
             return Mth.lerp(smoothstep(t), brightnessAtChange, targetBrightness);
         }
 
+        HumanoidArm activeArm(Player caster, double time) {
+            if (!beam.pulse()) return castingArm(caster);
+            var stack = beam.arm() == caster.getMainArm() ? caster.getMainHandItem() : caster.getOffhandItem();
+            // The server ends use immediately. Keep the pose for a full pulse from its first rendered frame.
+            boolean visible = sampled != beam || time - sampledAt < PULSE_TICKS;
+            return visible && SceptreItem.focusFor(stack) != null ? beam.arm() : null;
+        }
+
         boolean animate(Player caster, double time, Vec3 socket) {
-            boolean held = castingArm(caster) == beam.arm();
-            boolean fresh = time - packetTick <= 4;
+            boolean held = activeArm(caster, time) == beam.arm();
+            boolean fresh = beam.pulse() || time - packetTick <= 4;
             if (held && fresh && (Double.isNaN(releasedAt) || timedOut)) {
                 releasedAt = Double.NaN;
                 timedOut = false;
@@ -159,15 +170,22 @@ final class LaserRenderer {
     private static final RenderStateDataKey<RenderBeams> BEAMS = RenderStateDataKey.create();
     private static final double[] PROFILE = {-1, -0.30, 0, 0.30, 1};
 
+    private static final int PULSE_TICKS = 3;
     private static final int RELEASE_TICKS = 5;
+    private final FocusHud focusHud = new FocusHud();
     private final Map<Integer, Channel> received = new HashMap<>();
     private FirstPersonMotion firstPerson = new FirstPersonMotion();
     private Level world;
 
     void register() {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.CROSSHAIR,
+                Identifier.fromNamespaceAndPath("sceptre", "focus"), focusHud);
         ClientPlayNetworking.registerGlobalReceiver(LaserBeamPayload.TYPE, (payload, context) -> {
             var level = context.player().level();
             resetOnWorldChange(level);
+            if (context.player().getId() == payload.casterId()) {
+                focusHud.receive(payload, level.getGameTime() + context.client().getDeltaTracker().getGameTimeDeltaPartialTick(false));
+            }
             received.computeIfAbsent(payload.casterId(), ignored -> new Channel()).receive(payload, level.getGameTime());
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> resetOnWorldChange(null));
@@ -178,6 +196,7 @@ final class LaserRenderer {
     private void resetOnWorldChange(Level level) {
         if (world != level) {
             received.clear();
+            focusHud.reset();
             firstPerson = new FirstPersonMotion();
             world = level;
         }
@@ -194,7 +213,12 @@ final class LaserRenderer {
         Player localPlayer = local != null && level.getEntity(local.id) instanceof Player player ? player : null;
         float partial = context.deltaTracker().getGameTimeDeltaPartialTick(false);
         double time = tick + partial;
-        firstPerson.update(localPlayer == null ? null : castingArm(localPlayer), time);
+        var channelForPlayer = local == null ? null : received.get(local.id);
+        HumanoidArm active = localPlayer == null ? null : castingArm(localPlayer);
+        if (localPlayer != null && active == null && channelForPlayer != null && channelForPlayer.beam.pulse()) {
+            active = channelForPlayer.activeArm(localPlayer, time);
+        }
+        firstPerson.update(active, time);
         if (received.isEmpty() && (!inFirstPerson || firstPerson.arm == null)) return;
 
         var meshes = new ArrayList<DrawnBeam>();

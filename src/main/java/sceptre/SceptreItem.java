@@ -57,6 +57,7 @@ public final class SceptreItem extends Item {
     private static final Loadout GRASS = new Loadout(combatAttributes(0, 0.8), ProjectileTraits.EMPTY, 0);
     private static final Loadout BEACON = new Loadout(combatAttributes(12, 1.0), SceptreLaser.BEACON);
     private static final Loadout REDSTONE = new Loadout(combatAttributes(7, 1.0), SceptreLaser.REDSTONE);
+    private static final Loadout LIGHTNING_ROD = new Loadout(STONE.attributes(), SceptreLaser.LIGHTNING);
     private final MagicProjectileItem projectileItem;
 
     private static PotionContents slowness(int amplifier) {
@@ -66,6 +67,7 @@ public final class SceptreItem extends Item {
     private static Loadout loadoutFor(Item item) {
         if (item == Items.STONE) return STONE;
         if (item == Items.GRASS_BLOCK) return GRASS;
+        if (item == Items.LIGHTNING_ROD.weathering().unaffected()) return LIGHTNING_ROD;
         if (item == Items.BEACON) return BEACON;
         if (item == Items.REDSTONE_BLOCK) return REDSTONE;
         if (item instanceof BlockItem block) {
@@ -136,6 +138,11 @@ public final class SceptreItem extends Item {
         return stack.getItem() instanceof SceptreItem && laserFor(stack) != null;
     }
 
+    public static FocusCharge focusFor(ItemStack stack) {
+        var profile = laserFor(stack);
+        return profile == null ? null : profile.charge();
+    }
+
     private static SceptreLaser.Profile laserFor(ItemStack stack) {
         var stored = stack.get(SOCKET);
         var loadout = stored == null ? null : loadoutFor(stored.item().value());
@@ -169,6 +176,7 @@ public final class SceptreItem extends Item {
             var loadout = loadoutFor(block);
             if (loadout == null) return InteractionResult.CONSUME;
             if (loadout.laser() != null) {
+                if (!SceptreLaser.begin(player, hand, loadout.laser())) return InteractionResult.FAIL;
                 player.startUsingItem(hand);
                 if (!level.isClientSide()) player.awardStat(Stats.ITEM_USED.get(this));
                 return InteractionResult.CONSUME;
