@@ -67,11 +67,11 @@ public final class SceptreItem extends Item {
     private static Loadout loadoutFor(Item item) {
         if (item == Items.STONE) return STONE;
         if (item == Items.GRASS_BLOCK) return GRASS;
-        if (item == Items.LIGHTNING_ROD.weathering().unaffected()) return LIGHTNING_ROD;
         if (item == Items.BEACON) return BEACON;
         if (item == Items.REDSTONE_BLOCK) return REDSTONE;
         if (item instanceof BlockItem block) {
             var state = block.getBlock().defaultBlockState();
+            if (state.is(BlockTags.LIGHTNING_RODS)) return LIGHTNING_ROD;
             if (state.is(BlockTags.LOGS)) return LOG;
             if (state.is(BlockTags.DIRT)) return DIRT;
         }
