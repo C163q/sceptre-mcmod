@@ -198,7 +198,7 @@ final class LaserRenderer {
         if (received.isEmpty() && (!inFirstPerson || firstPerson.arm == null)) return;
 
         var meshes = new ArrayList<DrawnBeam>();
-        var poses = new HashMap<Integer, LaserCastingPose.Casting>();
+        var poses = new HashMap<Integer, CastingPose.Casting>();
         for (var iterator = received.values().iterator(); iterator.hasNext();) {
             var channel = iterator.next();
             var beam = channel.beam;
@@ -220,8 +220,8 @@ final class LaserRenderer {
             boolean firing = held && beam.firing();
             Vec3 ray = line.end().subtract(line.start()).normalize();
             float sway = firing ? energySway(age, beam.color()) : 0;
-            poses.put(caster.getId(), new LaserCastingPose.Casting(beam.arm(),
-                    socket.subtract(camera.pos), ray, age, hold, Mth.lerp(hold, 1, channel.brightness(time)), sway));
+            poses.put(caster.getId(), new CastingPose.Casting(beam.arm(),
+                    socket.subtract(camera.pos), ray, age, hold, Mth.lerp(hold, 1, channel.brightness(time)), sway, false));
             if (firing && (!inFirstPerson || local.id != caster.getId())) {
                 var drawn = clipBeam(caster, beam, line, channel.width(time));
                 if (drawn != null) meshes.add(drawn);
@@ -269,8 +269,8 @@ final class LaserRenderer {
                 }
             }
         }
-        avatar.setData(LaserCastingPose.FIRST_PERSON_CASTING,
-                new LaserCastingPose.Casting(arm, reference.socket(), ray, age, hold, brightness, sway));
+        avatar.setData(CastingPose.FIRST_PERSON_CASTING,
+                new CastingPose.Casting(arm, reference.socket(), ray, age, hold, brightness, sway, false));
     }
 
     private static HumanoidArm castingArm(Player caster) {
@@ -287,13 +287,13 @@ final class LaserRenderer {
         return new DrawnBeam(beam, new Segment(line.start(), end), blocked, width);
     }
 
-    private static void setCastingPose(AvatarRenderState avatar, Map<Integer, LaserCastingPose.Casting> poses) {
+    private static void setCastingPose(AvatarRenderState avatar, Map<Integer, CastingPose.Casting> poses) {
         var casting = poses.get(avatar.id);
         if (casting == null) return;
         var main = casting.arm() == HumanoidArm.RIGHT ? avatar.rightHandItemStack : avatar.leftHandItemStack;
         if (!SceptreItem.hasLaser(main)) return;
         var other = casting.arm() == HumanoidArm.RIGHT ? avatar.leftHandItemStack : avatar.rightHandItemStack;
-        LaserCastingPose.apply(avatar, casting, other.isEmpty());
+        CastingPose.apply(avatar, casting, other.isEmpty());
     }
 
     private static float smoothstep(float x) {

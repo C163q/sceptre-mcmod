@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import sceptre.client.LaserCastingPose;
+import sceptre.client.CastingPose;
 
 @Mixin(ItemInHandLayer.class)
 abstract class LaserThirdPersonItemMixin {
@@ -20,6 +20,6 @@ abstract class LaserThirdPersonItemMixin {
             target = "Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V"))
     private void sceptre$placeCastingStaff(ArmedEntityRenderState state, ItemStackRenderState item, ItemStack stack,
             HumanoidArm arm, PoseStack pose, SubmitNodeCollector collector, int light, CallbackInfo ci) {
-        if (state instanceof AvatarRenderState avatar) LaserCastingPose.placeThirdPersonItem(avatar, arm, item, pose);
+        if (state instanceof AvatarRenderState avatar) CastingPose.placeThirdPersonItem(avatar, arm, item, pose);
     }
 }

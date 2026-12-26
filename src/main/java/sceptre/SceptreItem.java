@@ -125,6 +125,13 @@ public final class SceptreItem extends Item {
         }
     }
 
+    public static int projectileCooldown(ItemStack stack) {
+        if (!(stack.getItem() instanceof SceptreItem)) return 0;
+        var stored = stack.get(SOCKET);
+        var loadout = stored == null ? null : loadoutFor(stored.item().value());
+        return loadout == null ? 0 : loadout.cooldownTicks();
+    }
+
     public static boolean hasLaser(ItemStack stack) {
         return stack.getItem() instanceof SceptreItem && laserFor(stack) != null;
     }
@@ -186,10 +193,13 @@ public final class SceptreItem extends Item {
                 projectile.set(DataComponents.POTION_CONTENTS, loadout.projectileEffects());
                 projectile.set(DataComponents.POTION_DURATION_SCALE, 1.0F);
             }
-            MagicProjectileItem.launch(level, player, projectile);
+            var shot = MagicProjectileItem.launch(level, player, projectile);
+            if (shot != null && player instanceof ServerPlayer caster) {
+                ProjectileShotPayload.send(caster, hand.asArm(player.getMainArm()), shot.getId());
+            }
             player.getCooldowns().addCooldown(sceptre, loadout.cooldownTicks());
             player.awardStat(Stats.ITEM_USED.get(this));
-            return InteractionResult.SUCCESS;
+            return InteractionResult.CONSUME;
         }
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
 

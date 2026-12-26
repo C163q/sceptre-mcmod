@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import sceptre.client.LaserCastingPose;
+import sceptre.client.CastingPose;
 
 @Mixin(HumanoidModel.class)
 abstract class LaserCastingArmMixin {
@@ -19,6 +19,6 @@ abstract class LaserCastingArmMixin {
 
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V", at = @At("TAIL"))
     private void sceptre$alignCastingArm(HumanoidRenderState state, CallbackInfo ci) {
-        if (state instanceof AvatarRenderState avatar) LaserCastingPose.poseArm(avatar, rightArm, leftArm);
+        if (state instanceof AvatarRenderState avatar) CastingPose.poseArm(avatar, rightArm, leftArm);
     }
 }

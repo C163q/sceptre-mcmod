@@ -16,19 +16,19 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import sceptre.LaserAim;
 
-public final class LaserCastingPose {
+public final class CastingPose {
     static final RenderStateDataKey<Casting> CASTING = RenderStateDataKey.create();
     static final RenderStateDataKey<Casting> FIRST_PERSON_CASTING = RenderStateDataKey.create();
     private static final RenderStateDataKey<Matrix4fc> FIRST_PERSON_POSE = RenderStateDataKey.create();
     private static final RenderStateDataKey<ThirdPersonPose> THIRD_PERSON_POSE = RenderStateDataKey.create();
 
     record Casting(HumanoidArm arm, Vec3 socket, Vec3 ray, float age, float hold, float brightness,
-                   float sway) {}
+                   float sway, boolean projectile) {}
 
     private record ArmPose(Vector3f pivot, Quaternionf rotation) {}
     private record ThirdPersonPose(Matrix4fc item, ArmPose staffArm, ArmPose otherArm, float supportBlend) {}
 
-    private LaserCastingPose() {}
+    private CastingPose() {}
 
     static void apply(AvatarRenderState avatar, Casting casting, boolean supportsStaff) {
         avatar.setData(CASTING, casting);
@@ -91,7 +91,7 @@ public final class LaserCastingPose {
         var main = aimArm(shoulder(held, avatar.isCrouching), modelFromWorld.transformPosition(palm).mul(16));
         var otherShoulder = shoulder(other, avatar.isCrouching);
         boolean supports = arm == HumanoidArm.RIGHT ? avatar.leftHandItemStack.isEmpty() : avatar.rightHandItemStack.isEmpty();
-        float supportBlend = LaserAim.raiseProgress(casting.age());
+        float supportBlend = casting.projectile() ? 0 : LaserAim.raiseProgress(casting.age());
         Vector3f otherPalm;
         if (supports) {
             otherPalm = staff.transformPosition(new Vector3f(0.5F, reference.gripY() - 3.5F / 16, 0.5F));

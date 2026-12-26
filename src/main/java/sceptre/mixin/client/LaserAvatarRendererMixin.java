@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import sceptre.client.LaserCastingPose;
+import sceptre.client.CastingPose;
 
 @Mixin(LivingEntityRenderer.class)
 abstract class LaserAvatarRendererMixin {
@@ -25,7 +25,7 @@ abstract class LaserAvatarRendererMixin {
     private void sceptre$prepareCastingPose(LivingEntityRenderState state, PoseStack pose, SubmitNodeCollector collector,
                                           CameraRenderState camera, CallbackInfo ci) {
         if (state instanceof AvatarRenderState avatar && getModel() instanceof HumanoidModel<?> model) {
-            LaserCastingPose.prepareThirdPerson(avatar, model, pose);
+            CastingPose.prepareThirdPerson(avatar, model, pose);
         }
     }
 }

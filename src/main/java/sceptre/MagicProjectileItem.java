@@ -27,14 +27,15 @@ public final class MagicProjectileItem extends Item {
         return stack.getOrDefault(SceptreMod.APPEARANCE, STONE).create();
     }
 
-    static void launch(Level level, Player player, ItemStack stack) {
+    static MagicProjectile launch(Level level, Player player, ItemStack stack) {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SNOWBALL_THROW,
                 SoundSource.NEUTRAL, 0.5F, 0.4F / (level.getRandom().nextFloat() * 0.4F + 0.8F));
         if (level instanceof ServerLevel server) {
             var traits = stack.getOrDefault(SceptreMod.TRAITS, ProjectileTraits.EMPTY);
-            Projectile.spawnProjectileFromRotation(MagicProjectile::new, server, stack, player,
+            return Projectile.spawnProjectileFromRotation(MagicProjectile::new, server, stack, player,
                     0.0F, traits.launchSpeed(), traits.launchSpread());
         }
+        return null;
     }
 
     @Override

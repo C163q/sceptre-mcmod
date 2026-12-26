@@ -24,6 +24,12 @@
 
 发射后，`use` 用权杖和该装填物的 `cooldownTicks` 启动原版冷却。同一玩家的权杖共享倒计时，换杖、换装填物或卸下都保留已启动的冷却。长按由原版客户端重复使用，实际发射间隔还受原版输入节奏影响。持续照射的起止条件见[激光](laser.md)。
 
+### 发射动作
+
+弹射类权杖使用成功时返回 `CONSUME`，由[客户端使用处理](../../../src/main/java/sceptre/mixin/client/LaserUseStartMixin.java)跳过原版持物高度重置，立即触发本地动作。[ProjectileCasting](../../../src/main/java/sceptre/client/ProjectileCasting.java) 按渲染帧分别计算举杖进度和每发后坐，通过与激光共用的 [CastingPose](../../../src/main/java/sceptre/client/CastingPose.java) 调整持杖手。另一只手保留原版姿势。
+
+按住使用键时，本地在两发之间维持举杖。服务端用 [ProjectileShotPayload](../../../src/main/java/sceptre/ProjectileShotPayload.java) 通知施法者和追踪者本次发射的手臂与弹射物实体编号。旁观者根据每次发射和冷却估计持杖时间，本地收到通知时不重复播放后坐。动画不启动持续使用，也不驱动发射。
+
 ## 新增装填物与验证
 
 - 在 `loadoutFor` 中匹配物品或方块标签。单个方块有独立能力时，把它放在可能覆盖它的标签判断之前。检查 `use` 的分支，当前普通装填物默认发射弹射物。

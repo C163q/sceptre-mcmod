@@ -29,7 +29,7 @@
 [LaserRenderer](../../../src/main/java/sceptre/client/LaserRenderer.java) 按施法者保存采样，在相邻游戏刻间插值并按方块形状裁剪显示光路。两种视角都从服务端首个发射状态开始显示光束，起手时在 1 游戏刻内展开。只有发射时才叠加颤振。
 
 - **第一人称**　[起手处理](../../../src/main/java/sceptre/mixin/client/LaserUseStartMixin.java)只在激光权杖成功进入持续使用时跳过 `LocalPlayer.itemUsed` 引起的持物高度重置。[手部选择](../../../src/main/java/sceptre/mixin/client/LaserHandSelectionMixin.java)在副手施法期间隐藏主手，包括受阻停火时。
-- **投影与握姿**　[LaserCastingPose](../../../src/main/java/sceptre/client/LaserCastingPose.java) 从实际休闲握姿开始，在约 4 游戏刻内插值握点、角度和缩放。世界与持物使用不同的投影，[LaserStaffPose](../../../src/main/java/sceptre/client/LaserStaffPose.java) 按当帧投影对齐杖头，并根据光束方向调整侧梁避让。第三人称将持杖手对到握点，另一只手空着时托住杖柄。静态模型和装填中心见[权杖模型与握姿](../modelling/sceptre.md)。
+- **投影与握姿**　[CastingPose](../../../src/main/java/sceptre/client/CastingPose.java) 从实际休闲握姿开始，在约 4 游戏刻内插值握点、角度和缩放。世界与持物使用不同的投影，[LaserStaffPose](../../../src/main/java/sceptre/client/LaserStaffPose.java) 按当帧投影对齐杖头，并根据光束方向调整侧梁避让。第三人称将持杖手对到握点，另一只手空着时托住杖柄。静态模型和装填中心见[权杖模型与握姿](../modelling/sceptre.md)。
 
 ## 新增激光与验证
 
