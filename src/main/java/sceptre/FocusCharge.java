@@ -1,0 +1,56 @@
+package sceptre;
+
+import net.minecraft.world.phys.Vec3;
+
+/** Angular radii in degrees. The outer ring is anchored to a world direction, not a screen pixel. */
+public record FocusCharge(double maximum, double minimum, int ticks) {
+    public static final FocusCharge LIGHTNING = new FocusCharge(15, 2, 20);
+    private static final double EPSILON = 1.0E-6;
+
+    public record Ring(Vec3 center, double radius) {}
+
+    public FocusCharge {
+        if (!(minimum > 0 && minimum < maximum && maximum < 90) || ticks <= 0) {
+            throw new IllegalArgumentException("Invalid charge angles or duration");
+        }
+    }
+
+    public Ring begin(Vec3 look) {
+        return new Ring(look.normalize(), maximum);
+    }
+
+    public boolean complete(Ring ring) {
+        return ring.radius() <= minimum + EPSILON;
+    }
+
+    public Ring tick(Ring ring, Vec3 look) {
+        return advance(ring, look, (maximum - minimum) / ticks);
+    }
+
+    /** Keep the reticle inside the interpolated HUD ring without advancing the server clock. */
+    public Ring enclose(Ring ring, Vec3 look) {
+        return advance(ring, look, 0);
+    }
+
+    private Ring advance(Ring ring, Vec3 look, double shrink) {
+        Vec3 aim = look.normalize();
+        Vec3 center = ring.center();
+        double separation = Math.toDegrees(Math.atan2(center.cross(aim).length(), center.dot(aim)));
+        double required = separation + minimum;
+        double radius = required > ring.radius() + EPSILON
+                ? Math.min(maximum, required)
+                : Math.max(minimum, ring.radius() - shrink);
+        if (radius <= minimum + EPSILON) return new Ring(aim, minimum);
+        if (required <= radius) return new Ring(center, radius);
+
+        // At tangency, move just enough to preserve containment on the shortest great-circle arc.
+        Vec3 tangent = center.subtract(aim.scale(aim.dot(center)));
+        if (tangent.lengthSqr() < 1.0E-20) {
+            // Opposite directions have infinitely many shortest arcs.
+            tangent = aim.cross(Math.abs(aim.y) < 0.9 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0));
+        }
+        double offset = Math.toRadians(radius - minimum);
+        Vec3 next = aim.scale(Math.cos(offset)).add(tangent.scale(Math.sin(offset) / tangent.length()));
+        return new Ring(next.normalize(), radius);
+    }
+}
