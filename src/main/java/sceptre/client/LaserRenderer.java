@@ -205,6 +205,7 @@ final class LaserRenderer {
     private void extract(LevelExtractionContext context) {
         var level = context.level();
         resetOnWorldChange(level);
+        focusHud.extract(context);
         long tick = level.getGameTime();
         var levelState = context.levelState();
         var local = levelState.playerRenderState.avatarRenderState;

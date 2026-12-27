@@ -1,6 +1,8 @@
 package sceptre.client;
 
+import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -11,6 +13,10 @@ import sceptre.LaserBeamPayload;
 import sceptre.SceptreItem;
 
 final class FocusHud implements HudElement {
+    static final RenderStateDataKey<Frame> FRAME = RenderStateDataKey.create();
+
+    record Frame(Vec3 axis, double radius, double focalPerHeight, FocusCharge skill) {}
+
     private static final double CORRECTION_HALF_LIFE = 2; // ticks
     private FocusCharge active;
     private FocusCharge.Ring predicted;
@@ -65,33 +71,38 @@ final class FocusHud implements HudElement {
         return new FocusCharge.Ring(center, Mth.lerp(weight, from.radius(), to.radius()));
     }
 
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor gui, DeltaTracker delta) {
-        var client = Minecraft.getInstance();
-        var player = client.player;
+    void extract(LevelExtractionContext context) {
+        var player = Minecraft.getInstance().player;
         var skill = player == null || !player.isUsingItem() ? null : SceptreItem.focusFor(player.getUseItem());
         if (skill == null) {
             reset();
             return;
         }
-        double time = player.getTicksUsingItem(delta.getGameTimeDeltaPartialTick(false));
+        double time = player.getTicksUsingItem(context.deltaTracker().getGameTimeDeltaPartialTick(false));
         if (active != null && (active != skill || time < lastFrame)) reset();
         active = skill;
         // The pulse can arrive a frame before vanilla clears the local use flag.
         if (confirmed != null && skill.complete(confirmed)) return;
-        var camera = client.gameRenderer.mainCamera();
         Vec3 forward = player.getLookAngle().normalize();
         Vec3 right = Vec3.directionFromRotation(0, player.getYRot() + 90).normalize();
         Vec3 up = right.cross(forward).normalize();
         var ring = predict(skill, forward, time);
         var center = new Vec3(ring.center().dot(right), -ring.center().dot(up), ring.center().dot(forward));
-        double focal = gui.guiHeight() * 0.5 / Math.tan(Math.toRadians(camera.getFov()) * 0.5);
+        double focalPerHeight = 0.5 / Math.tan(Math.toRadians(context.camera().getFov()) * 0.5);
+        context.levelState().setData(FRAME, new Frame(center, ring.radius(), focalPerHeight, skill));
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor gui, DeltaTracker delta) {
+        var frame = Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.getData(FRAME);
+        if (frame == null) return;
+        double focal = gui.guiHeight() * frame.focalPerHeight();
         float thickness = Math.max(0.5F, gui.guiHeight() / 480F);
         var pose = gui.pose();
         pose.pushMatrix();
         pose.translate(gui.guiWidth() * 0.5F, gui.guiHeight() * 0.5F);
-        drawRing(gui, center, ring.radius(), focal, thickness, false);
-        drawRing(gui, new Vec3(0, 0, 1), skill.minimum(), focal, thickness, true);
+        drawRing(gui, frame.axis(), frame.radius(), focal, thickness, false);
+        drawRing(gui, new Vec3(0, 0, 1), frame.skill().minimum(), focal, thickness, true);
         pose.popMatrix();
     }
 
