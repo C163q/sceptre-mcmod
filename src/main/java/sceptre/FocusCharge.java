@@ -5,6 +5,7 @@ import net.minecraft.world.phys.Vec3;
 /** Angular radii in degrees. The outer ring is anchored to a world direction, not a screen pixel. */
 public record FocusCharge(double maximum, double minimum, int ticks) {
     public static final FocusCharge LIGHTNING = new FocusCharge(15, 2, 20);
+    public static final FocusCharge TNT = new FocusCharge(20, 5, 30);
     private static final double EPSILON = 1.0E-6;
 
     public record Ring(Vec3 center, double radius) {}

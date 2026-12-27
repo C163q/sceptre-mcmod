@@ -23,6 +23,7 @@ import sceptre.SceptreMod;
 public final class ProjectileCasting {
     private static final Map<Integer, Motion> motions = new HashMap<>();
     private static Level world;
+    private static int localProjectileId = -1;
 
     private ProjectileCasting() {}
 
@@ -30,6 +31,7 @@ public final class ProjectileCasting {
         ClientPlayNetworking.registerGlobalReceiver(ProjectileShotPayload.TYPE, (shot, context) -> {
             var local = context.player();
             reset(local.level());
+            if (shot.casterId() == local.getId()) localProjectileId = shot.projectileId();
             ProjectileRenderer.shot(world, shot);
             if (shot.casterId() != local.getId() && world.getEntity(shot.casterId()) instanceof Player player) {
                 fire(player, shot.arm());
@@ -41,9 +43,14 @@ public final class ProjectileCasting {
 
     private static void reset(Level level) {
         if (world == level) return;
+        localProjectileId = -1;
         motions.clear();
         ProjectileRenderer.reset();
         world = level;
+    }
+
+    public static boolean isLocalProjectile(int id) {
+        return id == localProjectileId;
     }
 
     public static void localShot(Player player, InteractionHand hand) {

@@ -21,6 +21,19 @@ enum FocusedCast {
         boolean fire(ServerLevel level, ServerPlayer caster, HumanoidArm arm, int age, FocusCharge.Ring ring) {
             return SceptreLaser.strike(level, caster, arm, age, ring);
         }
+    },
+    TNT(FocusCharge.TNT, 30) {
+        @Override
+        boolean ready(Player caster, HumanoidArm arm) {
+            return TntLaunch.hasRoom(caster, arm);
+        }
+
+        @Override
+        boolean fire(ServerLevel level, ServerPlayer caster, HumanoidArm arm, int age, FocusCharge.Ring ring) {
+            if (!TntLaunch.fire(level, caster, arm)) return false;
+            syncPose(caster, arm, age, ring);
+            return true;
+        }
     };
 
     private static final AttachmentType<FocusCharge.Ring> FOCUS =

@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": ["SwapHandMixin", "HealingTouchMixin", "SceptreAttributeMixin", "ProjectileKnockbackMixin", "ProjectileTooltipMixin", "LaserRedstoneSignalMixin"],
   "client": [
+    "client.LaunchedTntMixin",
     "client.LaserWorldProjectionMixin",
     "client.LaserHandSelectionMixin",
     "client.LaserUseStartMixin",

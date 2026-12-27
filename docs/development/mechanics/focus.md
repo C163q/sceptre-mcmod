@@ -18,9 +18,15 @@
 
 [避雷针](../../player/blocks/lightning-rod.md)按完全举起的杖头检查[激光瞄准条件](laser.md#瞄准与碰撞)。蓄满时 [SceptreLaser.strike](../../../src/main/java/sceptre/SceptreLaser.java) 沿实际光路取最近的生物、挡光方块或射程端点，在该位置生成带施法者归属的原版闪电。短光束从客户端首次绘制起显示 3 游戏刻，只显示这次落点，不执行持续激光的伤害循环。
 
-[LaserBeamPayload](../../../src/main/java/sceptre/LaserBeamPayload.java) 的 `focus` 携带外圈方向和半径，蓄力期间保持举杖，`firing` 为真时显示一次短光束。[FocusHud](../../../src/main/java/sceptre/client/FocusHud.java) 在原版准星之前绘制两圈，按渲染帧插值服务端采样，用当前视线补足两圈的包含关系。屏幕投影使用相机实际视野角。客户端不决定何时完成蓄力。
+[TNT](../../player/blocks/tnt.md)通过 [TntLaunch](../../../src/main/java/sceptre/TntLaunch.java) 检查眼睛到杖头的碰撞和原版 TNT 实体所占空间，普通玻璃也会阻挡。服务端在完全举起的杖头位置生成以玩家为点燃者的 `PrimedTnt`，保留原版引信和爆炸威力。发射方向在以视线为轴的圆锥内按立体角均匀取样，速度大小固定。
+
+[LaserBeamPayload](../../../src/main/java/sceptre/LaserBeamPayload.java) 的 `focus` 携带外圈方向和半径，蓄力期间保持举杖。避雷针蓄满时 `firing` 为真，TNT 蓄满时只同步收圈，不绘制光束。[FocusHud](../../../src/main/java/sceptre/client/FocusHud.java) 在原版准星之前绘制两圈，按渲染帧插值服务端采样，用当前视线补足两圈的包含关系。屏幕投影使用相机实际视野角。客户端不决定何时完成蓄力。
+
+TNT 与魔法弹射物共用 [ProjectileShotPayload](../../../src/main/java/sceptre/ProjectileShotPayload.java) 标记发射者和实体编号。[LaunchedTntMixin](../../../src/main/java/sceptre/mixin/client/LaunchedTntMixin.java) 只在发射者第一人称下将刚射出的 TNT 从原尺寸的 25% 放大到正常大小，过渡持续 3 游戏刻。实体位置和碰撞箱始终按原版处理。
 
 ## 实机验证
+
+装入 TNT 后检查平射、仰射和转向延迟。对照主副手及第三人称，核对出杖时的模型大小。检查发射后装填物保留、引信到期爆炸以及玻璃阻挡、提前松手和关闭 `tnt_explodes` 时不生成实体、不消耗冷却。
 
 用方块标签 `#minecraft:lightning_rods` 中各氧化阶段的避雷针及其涂蜡变体实际装填，核对主手属性、杖头外观和引雷效果。卸下后检查物品是否与装入时一致。
 
