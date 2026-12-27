@@ -19,6 +19,6 @@ abstract class LaserUseStartMixin {
             ProjectileCasting.localShot(player, hand);
             return false;
         }
-        return !player.isUsingItem() || player.getUsedItemHand() != hand || !SceptreItem.hasLaser(player.getUseItem());
+        return !player.isUsingItem() || player.getUsedItemHand() != hand || !SceptreItem.usesCastingPose(player.getUseItem());
     }
 }

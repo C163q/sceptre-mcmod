@@ -11,7 +11,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -25,17 +24,13 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 final class SceptreLaser {
-    record Profile(double range, float damage, int color, float diameter, boolean ignites, boolean powersRedstone,
-                   FocusCharge charge) {}
+    record Profile(double range, float damage, int color, float diameter, boolean ignites, boolean powersRedstone) {}
 
     private record Aim(Vec3 muzzle, Vec3 limit) {}
 
-    static final Profile BEACON = new Profile(32, 3, 0xFFFFFF, 0.16F, false, false, null);
-    static final Profile REDSTONE = new Profile(16, 0.5F, 0xE62008, 0.12F, true, true, null);
-    static final Profile LIGHTNING = new Profile(16, 0, 0x8CEAFF, 0.14F, false, false, FocusCharge.LIGHTNING);
-
-    private static final AttachmentType<FocusCharge.Ring> FOCUS =
-            AttachmentRegistry.create(Identifier.fromNamespaceAndPath("sceptre", "focus"));
+    static final Profile BEACON = new Profile(32, 3, 0xFFFFFF, 0.16F, false, false);
+    static final Profile REDSTONE = new Profile(16, 0.5F, 0xE62008, 0.12F, true, true);
+    private static final Profile LIGHTNING = new Profile(16, 0, 0x8CEAFF, 0.14F, false, false);
 
     private static final ResourceKey<DamageType> DAMAGE_TYPE =
             ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath("sceptre", "laser"));
@@ -48,14 +43,11 @@ final class SceptreLaser {
 
     private SceptreLaser() {}
 
-    static boolean begin(Player caster, InteractionHand hand, Profile profile) {
-        if (profile.charge() == null) return true;
-        if (aim(caster, profile, hand.asArm(caster.getMainArm()), true) == null) return false;
-        if (!caster.level().isClientSide()) caster.setAttached(FOCUS, profile.charge().begin(caster.getLookAngle()));
-        return true;
+    static boolean canStrike(Player caster, HumanoidArm arm) {
+        return aim(caster, LIGHTNING, arm, true) != null;
     }
 
-    private static Vec3 socket(Player caster, HumanoidArm arm, int age) {
+    static Vec3 socket(Player caster, HumanoidArm arm, int age) {
         return LaserAim.pose(caster.getYRot(), caster.getXRot(), caster.getScale(), arm, caster.isCrouching(), age).socket();
     }
 
@@ -75,10 +67,6 @@ final class SceptreLaser {
 
     static void cast(ServerLevel level, ServerPlayer caster, Profile profile, int age) {
         HumanoidArm arm = caster.getUsedItemHand().asArm(caster.getMainArm());
-        if (profile.charge() != null) {
-            charge(level, caster, profile, arm, age);
-            return;
-        }
         if (age < LaserAim.RAISE_TICKS) {
             syncIdle(caster, profile, arm, age, caster.getEyePosition().add(socket(caster, arm, age)));
             return;
@@ -111,43 +99,21 @@ final class SceptreLaser {
         }
     }
 
-    private static void charge(ServerLevel level, ServerPlayer caster, Profile profile, HumanoidArm arm, int age) {
-        // Validate the fully raised pose throughout the wind-up, even while the hand is still moving.
-        var aim = aim(caster, profile, arm, true);
-        var previous = caster.getAttached(FOCUS);
-        if (aim == null || previous == null) {
-            caster.removeAttached(FOCUS);
-            caster.stopUsingItem();
-            return;
-        }
-        var ring = profile.charge().tick(previous, caster.getLookAngle());
-        if (!profile.charge().complete(ring)) {
-            caster.setAttached(FOCUS, ring);
-            var start = caster.getEyePosition().add(socket(caster, arm, age));
-            sync(caster, new LaserBeamPayload(caster.getId(), arm, age, start, start, profile.color(),
-                    profile.diameter(), false, false, Optional.of(ring)));
-            return;
-        }
-
-        strike(level, caster, profile, arm, age, ring, aim);
-        caster.removeAttached(FOCUS);
-        caster.stopUsingItem();
-    }
-
-    private static void strike(ServerLevel level, ServerPlayer caster, Profile profile, HumanoidArm arm,
-                               int age, FocusCharge.Ring ring, Aim aim) {
+    static boolean strike(ServerLevel level, ServerPlayer caster, HumanoidArm arm, int age, FocusCharge.Ring ring) {
+        var aim = aim(caster, LIGHTNING, arm, true);
+        if (aim == null) return false;
         var hit = LaserAim.clip(level, caster, aim.muzzle(), aim.limit());
         Vec3 end = closestHit(level, caster, aim.muzzle(), hit.getLocation());
         var bolt = EntityTypes.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
-        if (bolt == null) return;
+        if (bolt == null) return false;
         bolt.snapTo(end);
         bolt.setCause(caster);
-        if (!level.addFreshEntity(bolt)) return;
+        if (!level.addFreshEntity(bolt)) return false;
 
         boolean impact = hit.getType() == HitResult.Type.BLOCK || !end.equals(hit.getLocation());
-        sync(caster, new LaserBeamPayload(caster.getId(), arm, age, aim.muzzle(), end, profile.color(),
-                profile.diameter(), true, impact, Optional.of(ring)));
-        caster.getCooldowns().addCooldown(caster.getUseItem(), 60);
+        sync(caster, new LaserBeamPayload(caster.getId(), arm, age, aim.muzzle(), end, LIGHTNING.color(),
+                LIGHTNING.diameter(), true, impact, Optional.of(ring)));
+        return true;
     }
 
     private static Vec3 closestHit(Level level, Player caster, Vec3 eye, Vec3 end) {
@@ -177,7 +143,7 @@ final class SceptreLaser {
                 profile.diameter(), false, false, Optional.empty()));
     }
 
-    private static void sync(ServerPlayer caster, LaserBeamPayload payload) {
+    static void sync(ServerPlayer caster, LaserBeamPayload payload) {
         send(caster, payload);
         for (ServerPlayer viewer : PlayerLookup.tracking(caster)) {
             if (viewer != caster) send(viewer, payload);

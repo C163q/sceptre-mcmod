@@ -14,7 +14,7 @@ abstract class LaserHandSelectionMixin {
     @ModifyReturnValue(method = "evaluateWhichHandsToRender", at = @At("RETURN"))
     private static HandRenderSelection sceptre$selectCastingHand(HandRenderSelection selection, LocalPlayer player) {
         if (player.isUsingItem() && player.getUsedItemHand() == InteractionHand.OFF_HAND
-                && SceptreItem.hasLaser(player.getUseItem())) {
+                && SceptreItem.usesCastingPose(player.getUseItem())) {
             return HandRenderSelection.onlyForHand(InteractionHand.OFF_HAND);
         }
         return selection;

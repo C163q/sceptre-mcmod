@@ -298,7 +298,7 @@ final class LaserRenderer {
     }
 
     private static HumanoidArm castingArm(Player caster) {
-        return caster.isUsingItem() && SceptreItem.hasLaser(caster.getUseItem())
+        return caster.isUsingItem() && SceptreItem.usesCastingPose(caster.getUseItem())
                 ? caster.getUsedItemHand().asArm(caster.getMainArm()) : null;
     }
 
@@ -315,7 +315,7 @@ final class LaserRenderer {
         var casting = poses.get(avatar.id);
         if (casting == null) return;
         var main = casting.arm() == HumanoidArm.RIGHT ? avatar.rightHandItemStack : avatar.leftHandItemStack;
-        if (!SceptreItem.hasLaser(main)) return;
+        if (!SceptreItem.usesCastingPose(main)) return;
         var other = casting.arm() == HumanoidArm.RIGHT ? avatar.leftHandItemStack : avatar.rightHandItemStack;
         CastingPose.apply(avatar, casting, other.isEmpty());
     }

@@ -30,19 +30,27 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.level.Level;
 
 public final class SceptreItem extends Item {
-    private static final int LASER_USE_DURATION = 72_000;
+    private static final int CAST_DURATION = 72_000;
     private record Loadout(ItemAttributeModifiers attributes, ProjectileTraits traits, int cooldownTicks,
-                           PotionContents meleeEffects, PotionContents projectileEffects, SceptreLaser.Profile laser) {
+                           PotionContents meleeEffects, PotionContents projectileEffects, SceptreLaser.Profile laser, FocusedCast focused) {
         Loadout(ItemAttributeModifiers attributes, ProjectileTraits traits, int cooldownTicks,
                 PotionContents meleeEffects, PotionContents projectileEffects) {
-            this(attributes, traits, cooldownTicks, meleeEffects, projectileEffects, null);
+            this(attributes, traits, cooldownTicks, meleeEffects, projectileEffects, null, null);
         }
         Loadout(ItemAttributeModifiers attributes, ProjectileTraits traits, int cooldownTicks) {
             this(attributes, traits, cooldownTicks, PotionContents.EMPTY, PotionContents.EMPTY);
         }
 
         Loadout(ItemAttributeModifiers attributes, SceptreLaser.Profile laser) {
-            this(attributes, ProjectileTraits.EMPTY, 0, PotionContents.EMPTY, PotionContents.EMPTY, laser);
+            this(attributes, ProjectileTraits.EMPTY, 0, PotionContents.EMPTY, PotionContents.EMPTY, laser, null);
+        }
+
+        Loadout(ItemAttributeModifiers attributes, FocusedCast focused) {
+            this(attributes, ProjectileTraits.EMPTY, 0, PotionContents.EMPTY, PotionContents.EMPTY, null, focused);
+        }
+
+        boolean held() {
+            return laser != null || focused != null;
         }
     }
 
@@ -57,7 +65,7 @@ public final class SceptreItem extends Item {
     private static final Loadout GRASS = new Loadout(combatAttributes(0, 0.8), ProjectileTraits.EMPTY, 0);
     private static final Loadout BEACON = new Loadout(combatAttributes(12, 1.0), SceptreLaser.BEACON);
     private static final Loadout REDSTONE = new Loadout(combatAttributes(7, 1.0), SceptreLaser.REDSTONE);
-    private static final Loadout LIGHTNING_ROD = new Loadout(STONE.attributes(), SceptreLaser.LIGHTNING);
+    private static final Loadout LIGHTNING_ROD = new Loadout(STONE.attributes(), FocusedCast.LIGHTNING);
     private final MagicProjectileItem projectileItem;
 
     private static PotionContents slowness(int amplifier) {
@@ -127,42 +135,43 @@ public final class SceptreItem extends Item {
         }
     }
 
-    public static int projectileCooldown(ItemStack stack) {
-        if (!(stack.getItem() instanceof SceptreItem)) return 0;
+    private static Loadout equipped(ItemStack stack) {
+        if (!(stack.getItem() instanceof SceptreItem)) return null;
         var stored = stack.get(SOCKET);
-        var loadout = stored == null ? null : loadoutFor(stored.item().value());
+        return stored == null ? null : loadoutFor(stored.item().value());
+    }
+
+    public static int projectileCooldown(ItemStack stack) {
+        var loadout = equipped(stack);
         return loadout == null ? 0 : loadout.cooldownTicks();
     }
 
-    public static boolean hasLaser(ItemStack stack) {
-        return stack.getItem() instanceof SceptreItem && laserFor(stack) != null;
+    public static boolean usesCastingPose(ItemStack stack) {
+        var loadout = equipped(stack);
+        return loadout != null && loadout.held();
     }
 
     public static FocusCharge focusFor(ItemStack stack) {
-        var profile = laserFor(stack);
-        return profile == null ? null : profile.charge();
-    }
-
-    private static SceptreLaser.Profile laserFor(ItemStack stack) {
-        var stored = stack.get(SOCKET);
-        var loadout = stored == null ? null : loadoutFor(stored.item().value());
-        return loadout == null ? null : loadout.laser();
+        var loadout = equipped(stack);
+        return loadout == null || loadout.focused() == null ? null : loadout.focused().charge;
     }
 
     @Override
     public int getUseDuration(ItemStack stack, LivingEntity user) {
-        return laserFor(stack) != null ? LASER_USE_DURATION : super.getUseDuration(stack, user);
+        return usesCastingPose(stack) ? CAST_DURATION : super.getUseDuration(stack, user);
     }
 
     @Override
     public void onUseTick(Level level, LivingEntity user, ItemStack stack, int remainingTicks) {
-        var laser = laserFor(stack);
-        if (laser == null || !user.isAlive() || user.isSpectator()) {
+        var loadout = equipped(stack);
+        if (loadout == null || !loadout.held() || !user.isAlive() || user.isSpectator()) {
             user.stopUsingItem();
             return;
         }
         if (level instanceof ServerLevel server && user instanceof ServerPlayer player) {
-            SceptreLaser.cast(server, player, laser, LASER_USE_DURATION - remainingTicks);
+            int age = CAST_DURATION - remainingTicks;
+            if (loadout.focused() != null) loadout.focused().tick(server, player, age);
+            else SceptreLaser.cast(server, player, loadout.laser(), age);
         }
     }
 
@@ -175,8 +184,8 @@ public final class SceptreItem extends Item {
             Item block = stored.item().value();
             var loadout = loadoutFor(block);
             if (loadout == null) return InteractionResult.CONSUME;
-            if (loadout.laser() != null) {
-                if (!SceptreLaser.begin(player, hand, loadout.laser())) return InteractionResult.FAIL;
+            if (loadout.held()) {
+                if (loadout.focused() != null && !loadout.focused().begin(player, hand)) return InteractionResult.FAIL;
                 player.startUsingItem(hand);
                 if (!level.isClientSide()) player.awardStat(Stats.ITEM_USED.get(this));
                 return InteractionResult.CONSUME;

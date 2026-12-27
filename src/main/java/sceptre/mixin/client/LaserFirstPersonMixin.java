@@ -21,7 +21,7 @@ abstract class LaserFirstPersonMixin {
     private void sceptre$placeCastingStaff(PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands,
             float partialTick, float pitch, InteractionHand hand, float swing, ItemStack stack,
             float equip, PoseStack pose, SubmitNodeCollector collector, int light, CallbackInfo ci) {
-        if (!SceptreItem.hasLaser(stack) && SceptreItem.projectileCooldown(stack) == 0) return;
+        if (!SceptreItem.usesCastingPose(stack) && SceptreItem.projectileCooldown(stack) == 0) return;
         var avatar = player.avatarRenderState;
         var item = hand == InteractionHand.MAIN_HAND ? hands.mainHandRenderState : hands.offHandRenderState;
         CastingPose.placeFirstPersonItem(avatar, hand.asArm(avatar.mainArm), item, pose);

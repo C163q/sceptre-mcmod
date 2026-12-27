@@ -14,9 +14,9 @@
 
 ## 使用与同步
 
-[避雷针](../../player/blocks/lightning-rod.md)使用 [SceptreLaser](../../../src/main/java/sceptre/SceptreLaser.java) 的蓄力配置。使用前和蓄力期间都按完全举起的杖头检查[激光瞄准条件](laser.md#瞄准与碰撞)。不满足时无法起手，已经在蓄力则停止使用。再次使用从最大半径开始。
+[权杖装填规则](sceptre.md)为每种蓄力技能指定 [FocusedCast](../../../src/main/java/sceptre/FocusedCast.java)。服务端按玩家保存外圈状态，逐刻推进。技能在起手和蓄力时通过 `ready` 检查发射条件。蓄满时 `fire` 按当前视角重新检查并执行技能，成功后才启动权杖共享冷却。松手或中断后再次使用，从最大半径开始。
 
-服务端按玩家保存本次外圈状态，逐刻推进。蓄满时沿实际光路取最近的生物、挡光方块或射程端点，在该位置生成带施法者归属的原版闪电。只有生成成功才启动权杖共享冷却。短光束从客户端首次绘制起显示 3 游戏刻，只显示这次落点，不执行持续激光的伤害循环。
+[避雷针](../../player/blocks/lightning-rod.md)按完全举起的杖头检查[激光瞄准条件](laser.md#瞄准与碰撞)。蓄满时 [SceptreLaser.strike](../../../src/main/java/sceptre/SceptreLaser.java) 沿实际光路取最近的生物、挡光方块或射程端点，在该位置生成带施法者归属的原版闪电。短光束从客户端首次绘制起显示 3 游戏刻，只显示这次落点，不执行持续激光的伤害循环。
 
 [LaserBeamPayload](../../../src/main/java/sceptre/LaserBeamPayload.java) 的 `focus` 携带外圈方向和半径，蓄力期间保持举杖，`firing` 为真时显示一次短光束。[FocusHud](../../../src/main/java/sceptre/client/FocusHud.java) 在原版准星之前绘制两圈，按渲染帧插值服务端采样，用当前视线补足两圈的包含关系。屏幕投影使用相机实际视野角。客户端不决定何时完成蓄力。
 
