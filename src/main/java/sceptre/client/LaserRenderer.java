@@ -245,8 +245,10 @@ final class LaserRenderer {
             boolean firing = held && beam.firing();
             Vec3 ray = line.end().subtract(line.start()).normalize();
             float sway = firing ? energySway(age, beam.color()) : 0;
+            var focus = caster == localPlayer ? levelState.getData(FocusHud.FRAME) : null;
+            var particles = held ? SocketParticles.held(caster, beam, age, focus) : null;
             poses.put(caster.getId(), new CastingPose.Casting(beam.arm(),
-                    socket.subtract(camera.pos), ray, age, hold, Mth.lerp(hold, 1, channel.brightness(time)), sway, false, null));
+                    socket.subtract(camera.pos), ray, age, hold, Mth.lerp(hold, 1, channel.brightness(time)), sway, false, particles));
             if (firing && (!inFirstPerson || local.id != caster.getId())) {
                 var drawn = clipBeam(caster, beam, line, channel.width(time));
                 if (drawn != null) meshes.add(drawn);
@@ -254,7 +256,7 @@ final class LaserRenderer {
         }
 
         if (inFirstPerson && localPlayer != null && firstPerson.arm != null) {
-            extractFirstPerson(localPlayer, local, camera, time, meshes);
+            extractFirstPerson(localPlayer, local, camera, time, meshes, poses.get(local.id));
         }
         if (!meshes.isEmpty()) levelState.setData(BEAMS, new RenderBeams(meshes, time));
         for (var entity : levelState.entityRenderStates) {
@@ -264,7 +266,8 @@ final class LaserRenderer {
     }
 
     private void extractFirstPerson(Player player, AvatarRenderState avatar,
-                                    CameraRenderState camera, double time, List<DrawnBeam> meshes) {
+                                    CameraRenderState camera, double time, List<DrawnBeam> meshes,
+                                    CastingPose.Casting worldPose) {
         var arm = firstPerson.arm;
         float age = firstPerson.age;
         var channel = received.get(avatar.id);
@@ -294,8 +297,10 @@ final class LaserRenderer {
                 }
             }
         }
+        var particles = sameArm && worldPose != null && (!channel.beam.firing() || ray.lengthSqr() > 0)
+                ? worldPose.particles() : null;
         avatar.setData(CastingPose.FIRST_PERSON_CASTING,
-                new CastingPose.Casting(arm, reference.socket(), ray, age, hold, brightness, sway, false, null));
+                new CastingPose.Casting(arm, reference.socket(), ray, age, hold, brightness, sway, false, particles));
     }
 
     private static HumanoidArm castingArm(Player caster) {
