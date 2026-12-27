@@ -20,11 +20,20 @@
 
 [TNT](../../player/blocks/tnt.md)通过 [TntLaunch](../../../src/main/java/sceptre/TntLaunch.java) 检查眼睛到杖头的碰撞和原版 TNT 实体所占空间，普通玻璃也会阻挡。服务端在完全举起的杖头位置生成以玩家为点燃者的 `PrimedTnt`，保留原版引信和爆炸威力。发射方向在以视线为轴的圆锥内按立体角均匀取样，速度大小固定。
 
-[LaserBeamPayload](../../../src/main/java/sceptre/LaserBeamPayload.java) 的 `focus` 携带外圈方向和半径，蓄力期间保持举杖。避雷针蓄满时 `firing` 为真，TNT 蓄满时只同步收圈，不绘制光束。[FocusHud](../../../src/main/java/sceptre/client/FocusHud.java) 在原版准星之前绘制两圈，按渲染帧插值服务端采样，用当前视线补足两圈的包含关系。屏幕投影使用相机实际视野角。客户端不决定何时完成蓄力。
+[LaserBeamPayload](../../../src/main/java/sceptre/LaserBeamPayload.java) 的 `focus` 携带外圈方向和半径，蓄力期间保持举杖。避雷针蓄满时 `firing` 为真，TNT 蓄满时只同步收圈，不绘制光束。
 
 TNT 与魔法弹射物共用 [ProjectileShotPayload](../../../src/main/java/sceptre/ProjectileShotPayload.java) 标记发射者和实体编号。[LaunchedTntMixin](../../../src/main/java/sceptre/mixin/client/LaunchedTntMixin.java) 只在发射者第一人称下将刚射出的 TNT 从原尺寸的 25% 放大到正常大小，过渡持续 3 游戏刻。实体位置和碰撞箱始终按原版处理。
 
+## 外圈显示
+
+[FocusHud](../../../src/main/java/sceptre/client/FocusHud.java) 在原版准星之前绘制两圈，按相机实际视野角投影。客户端用本次举杖的使用时长和当前视线预测外圈，停下转向后就能显示收缩。蓄满、发射和冷却仍由服务端判定。
+
+- 每个整刻用 `FocusCharge` 推进本地预测。服务端传来的 `age` 从 0 开始，首个样本已经推进了 1 刻。样本能容纳当前内圈时，将它推算到本地对应的刻数，再逐步校正预测值，误差每 2 刻减半。转向后仍未容纳内圈的旧样本暂不参与校正。
+- 每帧按不足一刻的时间计算显示位置，平滑过渡后再确保外圈包含内圈。帧间收缩只用于显示，不能累积到下一整刻，否则慢速向外转动时，两次输入之间的渲染帧会让外圈过早收缩。
+
 ## 实机验证
+
+蓄力过半后分别小幅转向使外圈扩大、大幅转向使外圈移动、持续转向和每刻向外微调 0.05°。停下后逐帧核对外圈恢复收缩的时间，检查收到服务端样本时半径是否回弹。
 
 装入 TNT 后检查平射、仰射和转向延迟。对照主副手及第三人称，核对出杖时的模型大小。检查发射后装填物保留、引信到期爆炸以及玻璃阻挡、提前松手和关闭 `tnt_explodes` 时不生成实体、不消耗冷却。
 

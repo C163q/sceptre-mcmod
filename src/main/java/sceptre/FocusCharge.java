@@ -25,19 +25,23 @@ public record FocusCharge(double maximum, double minimum, int ticks) {
     }
 
     public Ring tick(Ring ring, Vec3 look) {
-        return advance(ring, look, (maximum - minimum) / ticks);
+        return advance(ring, look, 1);
     }
 
-    /** Keep the reticle inside the interpolated HUD ring without advancing the server clock. */
-    public Ring enclose(Ring ring, Vec3 look) {
-        return advance(ring, look, 0);
+    public boolean contains(Ring ring, Vec3 look) {
+        return requiredRadius(ring.center(), look) <= ring.radius() + EPSILON;
     }
 
-    private Ring advance(Ring ring, Vec3 look, double shrink) {
+    private double requiredRadius(Vec3 center, Vec3 aim) {
+        return Math.toDegrees(Math.atan2(center.cross(aim).length(), center.dot(aim))) + minimum;
+    }
+
+    /** The HUD can advance by a fraction of a tick, or use zero to enforce containment only. */
+    public Ring advance(Ring ring, Vec3 look, double elapsedTicks) {
         Vec3 aim = look.normalize();
         Vec3 center = ring.center();
-        double separation = Math.toDegrees(Math.atan2(center.cross(aim).length(), center.dot(aim)));
-        double required = separation + minimum;
+        double required = requiredRadius(center, aim);
+        double shrink = (maximum - minimum) / ticks * elapsedTicks;
         double radius = required > ring.radius() + EPSILON
                 ? Math.min(maximum, required)
                 : Math.max(minimum, ring.radius() - shrink);

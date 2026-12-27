@@ -184,7 +184,7 @@ final class LaserRenderer {
             var level = context.player().level();
             resetOnWorldChange(level);
             if (context.player().getId() == payload.casterId()) {
-                focusHud.receive(payload, level.getGameTime() + context.client().getDeltaTracker().getGameTimeDeltaPartialTick(false));
+                focusHud.receive(payload);
             }
             received.computeIfAbsent(payload.casterId(), ignored -> new Channel()).receive(payload, level.getGameTime());
         });

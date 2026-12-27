@@ -11,31 +11,58 @@ import sceptre.LaserBeamPayload;
 import sceptre.SceptreItem;
 
 final class FocusHud implements HudElement {
-    private FocusCharge.Ring from;
-    private FocusCharge.Ring to;
-    private double received;
-    private int age;
+    private static final double CORRECTION_HALF_LIFE = 2; // ticks
+    private FocusCharge active;
+    private FocusCharge.Ring predicted;
+    private FocusCharge.Ring displayed;
+    private FocusCharge.Ring confirmed;
+    private int confirmedTicks;
+    private double lastFrame;
 
     void reset() {
-        from = to = null;
+        active = null;
+        predicted = displayed = confirmed = null;
     }
 
-    void receive(LaserBeamPayload beam, double time) {
+    void receive(LaserBeamPayload beam) {
         if (beam.focus().isEmpty()) {
             reset();
             return;
         }
-        var next = beam.focus().get();
-        from = to == null || beam.age() <= age ? next : sample(time);
-        to = next;
-        received = time;
-        age = beam.age();
+        // The server labels the result of the first charge tick with age zero.
+        if (confirmed != null && beam.age() < confirmedTicks) reset();
+        confirmed = beam.focus().get();
+        confirmedTicks = beam.age() + 1;
     }
 
-    private FocusCharge.Ring sample(double time) {
-        double t = Mth.clamp(time - received, 0, 1);
-        var center = from.center().lerp(to.center(), t).normalize();
-        return new FocusCharge.Ring(center, Mth.lerp(t, from.radius(), to.radius()));
+    private FocusCharge.Ring predict(FocusCharge skill, Vec3 forward, double time) {
+        int tick = (int) time;
+        int steps = tick - (int) lastFrame;
+        // Never feed sub-tick shrinkage back into the next tick. Even a slow
+        // outward drag must be able to keep expanding the ring at high FPS.
+        if (predicted == null) {
+            predicted = confirmed == null ? skill.begin(forward) : confirmed;
+        } else if (steps > 0) {
+            predicted = skill.advance(predicted, forward, steps);
+            if (confirmed != null && skill.contains(confirmed, forward)) {
+                var target = skill.advance(confirmed, forward, Math.max(0, tick - confirmedTicks));
+                predicted = blend(predicted, target, steps / CORRECTION_HALF_LIFE);
+            }
+        }
+
+        var sample = skill.advance(predicted, forward, time - tick);
+        if (displayed != null) {
+            sample = blend(displayed, sample, (time - lastFrame) / 0.5);
+        }
+        lastFrame = time;
+        displayed = skill.advance(sample, forward, 0);
+        return displayed;
+    }
+
+    private static FocusCharge.Ring blend(FocusCharge.Ring from, FocusCharge.Ring to, double halfLives) {
+        double weight = 1 - Math.pow(0.5, halfLives);
+        var center = from.center().lerp(to.center(), weight).normalize();
+        return new FocusCharge.Ring(center, Mth.lerp(weight, from.radius(), to.radius()));
     }
 
     @Override
@@ -47,14 +74,16 @@ final class FocusHud implements HudElement {
             reset();
             return;
         }
+        double time = player.getTicksUsingItem(delta.getGameTimeDeltaPartialTick(false));
+        if (active != null && (active != skill || time < lastFrame)) reset();
+        active = skill;
         // The pulse can arrive a frame before vanilla clears the local use flag.
-        if (to != null && skill.complete(to)) return;
+        if (confirmed != null && skill.complete(confirmed)) return;
         var camera = client.gameRenderer.mainCamera();
-        double time = player.level().getGameTime() + delta.getGameTimeDeltaPartialTick(false);
         Vec3 forward = player.getLookAngle().normalize();
         Vec3 right = Vec3.directionFromRotation(0, player.getYRot() + 90).normalize();
         Vec3 up = right.cross(forward).normalize();
-        var ring = to == null ? skill.begin(forward) : skill.enclose(sample(time), forward);
+        var ring = predict(skill, forward, time);
         var center = new Vec3(ring.center().dot(right), -ring.center().dot(up), ring.center().dot(forward));
         double focal = gui.guiHeight() * 0.5 / Math.tan(Math.toRadians(camera.getFov()) * 0.5);
         float thickness = Math.max(0.5F, gui.guiHeight() / 480F);
