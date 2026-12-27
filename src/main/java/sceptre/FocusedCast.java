@@ -76,7 +76,7 @@ enum FocusedCast {
 
     static void syncPose(ServerPlayer caster, HumanoidArm arm, int age, FocusCharge.Ring ring) {
         var start = caster.getEyePosition().add(SceptreLaser.socket(caster, arm, age));
-        SceptreLaser.sync(caster, new LaserBeamPayload(caster.getId(), arm, age, start, start,
+        SceptreMod.sendToViewers(caster, new LaserBeamPayload(caster.getId(), arm, age, start, start,
                 0, 0, false, false, Optional.of(ring)));
     }
 }

@@ -213,7 +213,7 @@ final class LaserRenderer {
         boolean inFirstPerson = local != null && camera.isFirstPerson;
         Player localPlayer = local != null && level.getEntity(local.id) instanceof Player player ? player : null;
         float partial = context.deltaTracker().getGameTimeDeltaPartialTick(false);
-        double time = tick + partial;
+        double time = (double) tick + partial;
         var channelForPlayer = local == null ? null : received.get(local.id);
         HumanoidArm active = localPlayer == null ? null : castingArm(localPlayer);
         if (localPlayer != null && active == null && channelForPlayer != null && channelForPlayer.beam.pulse()) {

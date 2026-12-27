@@ -4,8 +4,6 @@ import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
-import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -83,7 +81,7 @@ final class SceptreLaser {
         var blockHit = LaserAim.clip(level, caster, muzzle, aim.limit());
         Vec3 end = blockHit.getLocation();
         boolean blocked = blockHit.getType() == HitResult.Type.BLOCK;
-        sync(caster, new LaserBeamPayload(caster.getId(), arm, age, muzzle, end, profile.color(),
+        SceptreMod.sendToViewers(caster, new LaserBeamPayload(caster.getId(), arm, age, muzzle, end, profile.color(),
                 profile.diameter(), true, blocked, Optional.empty()));
         if (profile.powersRedstone()) LaserRedstone.illuminate(level, caster, muzzle, blockHit);
 
@@ -111,7 +109,7 @@ final class SceptreLaser {
         if (!level.addFreshEntity(bolt)) return false;
 
         boolean impact = hit.getType() == HitResult.Type.BLOCK || !end.equals(hit.getLocation());
-        sync(caster, new LaserBeamPayload(caster.getId(), arm, age, aim.muzzle(), end, LIGHTNING.color(),
+        SceptreMod.sendToViewers(caster, new LaserBeamPayload(caster.getId(), arm, age, aim.muzzle(), end, LIGHTNING.color(),
                 LIGHTNING.diameter(), true, impact, Optional.of(ring)));
         return true;
     }
@@ -139,15 +137,8 @@ final class SceptreLaser {
     }
 
     private static void syncIdle(ServerPlayer caster, Profile profile, HumanoidArm arm, int age, Vec3 muzzle) {
-        sync(caster, new LaserBeamPayload(caster.getId(), arm, age, muzzle, muzzle, profile.color(),
+        SceptreMod.sendToViewers(caster, new LaserBeamPayload(caster.getId(), arm, age, muzzle, muzzle, profile.color(),
                 profile.diameter(), false, false, Optional.empty()));
-    }
-
-    static void sync(ServerPlayer caster, LaserBeamPayload payload) {
-        send(caster, payload);
-        for (ServerPlayer viewer : PlayerLookup.tracking(caster)) {
-            if (viewer != caster) send(viewer, payload);
-        }
     }
 
     private static void heat(ServerLevel level, LivingEntity target) {
@@ -167,11 +158,5 @@ final class SceptreLaser {
             target.setRemainingFireTicks(Math.min(remaining + added, Short.MAX_VALUE));
         }
         target.clearFreeze();
-    }
-
-    private static void send(ServerPlayer player, LaserBeamPayload payload) {
-        if (ServerPlayNetworking.canSend(player, LaserBeamPayload.TYPE)) {
-            ServerPlayNetworking.send(player, payload);
-        }
     }
 }

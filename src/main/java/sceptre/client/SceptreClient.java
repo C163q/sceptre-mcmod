@@ -11,6 +11,7 @@ public final class SceptreClient implements ClientModInitializer {
     public void onInitializeClient() {
         new LaserRenderer().register();
         ProjectileCasting.register();
+        HealingParticles.register();
         ProjectileRenderer.register();
         EntityRenderers.register(SceptreMod.MAGIC_PROJECTILE_TYPE, ProjectileRenderer::new);
         ItemModels.ID_MAPPER.put(Identifier.fromNamespaceAndPath("sceptre", "socket"), SocketModel.CODEC);

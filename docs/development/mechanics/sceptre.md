@@ -38,6 +38,8 @@
 
 持续技能复用 [LaserRenderer](../../../src/main/java/sceptre/client/LaserRenderer.java) 收到的施法状态。在手持物绘制时从原版粒子图集取样，按杖头的位置和缩放绘制朝向相机的粒子。激光只有在发射时才生成粒子，受阻变暗时停止。红石粉的红色通道取两个独立随机数分别映射到 [0.8, 1] 和 [0.6, 1] 后的乘积。凝神蓄力时用外圈收缩进度控制粒子大小，自己使用本地预测值，旁观者使用同步值。
 
+草方块自疗成功后，服务端通过 [GrassUsePayload](../../../src/main/java/sceptre/GrassUsePayload.java) 同步施法者和持杖侧。[HealingParticles](../../../src/main/java/sceptre/client/HealingParticles.java) 随原版使用动作短暂显示绿色星点。装入泥土或从其他物品换到泥土杖不会触发自疗反馈。施法通知统一经 [SceptreMod.sendToViewers](../../../src/main/java/sceptre/SceptreMod.java) 发送给支持对应消息的施法者和追踪者。
+
 ## 新增装填物与验证
 
 - 在 `loadoutFor` 中匹配物品或方块标签。单个方块有独立能力时，把它放在可能覆盖它的标签判断之前。检查 `use` 的分支，当前普通装填物默认发射弹射物。

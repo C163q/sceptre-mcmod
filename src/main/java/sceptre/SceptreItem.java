@@ -198,6 +198,9 @@ public final class SceptreItem extends Item {
                     var dirt = new ItemStackTemplate(Items.DIRT, stored.components());
                     sceptre.set(SOCKET, dirt.withCount(stored.count()));
                     player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1), player);
+                    if (player instanceof ServerPlayer caster) {
+                        SceptreMod.sendToViewers(caster, new GrassUsePayload(caster.getId(), hand.asArm(caster.getMainArm())));
+                    }
                     level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GENERIC_EAT.value(),
                             SoundSource.PLAYERS, 1.0F, 1.0F);
                     player.awardStat(Stats.ITEM_USED.get(this));

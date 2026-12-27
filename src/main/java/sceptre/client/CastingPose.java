@@ -160,7 +160,10 @@ public final class CastingPose {
         var display = new PoseStack.Pose();
         socket.display().apply(arm == HumanoidArm.LEFT, display);
         if (!active || target == null) {
-            ProjectileRenderer.recordSocket(avatar, arm, new Matrix4f(pose.last().pose()).mul(display.pose()), firstPerson);
+            var current = new Matrix4f(pose.last().pose()).mul(display.pose());
+            ProjectileRenderer.recordSocket(avatar, arm, current, firstPerson);
+            var healing = HealingParticles.effect(avatar, arm);
+            if (healing != null) healing.submit(pose, collector, current, socket.particle());
             return;
         }
         Matrix4fc transform = target;

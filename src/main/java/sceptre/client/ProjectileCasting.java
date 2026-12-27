@@ -142,7 +142,7 @@ public final class ProjectileCasting {
         var client = Minecraft.getInstance();
         var frame = context.levelState();
         float partial = context.deltaTracker().getGameTimeDeltaPartialTick(false);
-        double time = world.getGameTime() + partial;
+        double time = (double) world.getGameTime() + partial;
         motions.entrySet().removeIf(entry -> !(world.getEntity(entry.getKey()) instanceof Player player)
                 || !entry.getValue().matches(player) || !entry.getValue().update(time, player == client.player));
         var camera = frame.cameraRenderState;

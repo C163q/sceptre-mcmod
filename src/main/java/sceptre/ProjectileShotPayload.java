@@ -1,8 +1,6 @@
 package sceptre;
 
 import io.netty.buffer.ByteBuf;
-import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -21,13 +19,7 @@ public record ProjectileShotPayload(int casterId, HumanoidArm arm, int projectil
             ProjectileShotPayload::new);
 
     static void send(ServerPlayer caster, HumanoidArm arm, int projectileId) {
-        var shot = new ProjectileShotPayload(caster.getId(), arm, projectileId);
-        shot.sendTo(caster);
-        for (var viewer : PlayerLookup.tracking(caster)) shot.sendTo(viewer);
-    }
-
-    private void sendTo(ServerPlayer viewer) {
-        if (ServerPlayNetworking.canSend(viewer, TYPE)) ServerPlayNetworking.send(viewer, this);
+        SceptreMod.sendToViewers(caster, new ProjectileShotPayload(caster.getId(), arm, projectileId));
     }
 
     @Override

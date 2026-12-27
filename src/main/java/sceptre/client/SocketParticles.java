@@ -25,7 +25,7 @@ import sceptre.SceptreMod;
 /** Short, frame-sampled effects in the coordinate space of the displayed socket. */
 record SocketParticles(Kind kind, float age, float strength, long seed) {
     enum Kind {
-        FRAGMENTS(null), DUST("generic_6"), STARS("glitter_7"), SPARKS("glow"), FLAME("flame");
+        FRAGMENTS(null), DUST("generic_6"), STARS("glitter_7"), SPARKS("glow"), FLAME("flame"), HEAL("glint");
 
         final Identifier sprite;
 
@@ -124,6 +124,15 @@ record SocketParticles(Kind kind, float age, float strength, long seed) {
                     // A smaller afterimage turns each brief glint into a radial spark.
                     quad(origin, vertices, sprite, x * 0.78F, y * 0.78F, z, size * strength * 0.55F,
                             ARGB.color(fade * 0.7F, 0xFF4ECFFF), 0, 0, 1);
+                }
+                case HEAL -> {
+                    float rise = (age - phase * 3) / 9;
+                    if (rise <= 0 || rise >= 1) continue;
+                    color = ARGB.color((float) Math.sin(Math.PI * rise), 0xFFFFFFFF);
+                    x = (float) Math.cos(angle) * (0.24F + rise * 0.08F);
+                    y = (float) Math.sin(angle) * 0.19F + 0.24F * rise;
+                    z = 0.13F;
+                    size = 0.075F;
                 }
                 case FLAME -> {
                     color = ARGB.color(fade, 0xFFFFFFFF);

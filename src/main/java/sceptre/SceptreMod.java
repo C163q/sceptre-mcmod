@@ -4,14 +4,18 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.item.v1.ItemComponentTooltipProviderRegistry;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -44,10 +48,20 @@ public final class SceptreMod implements ModInitializer {
         return type;
     }
 
+    static void sendToViewers(ServerPlayer caster, CustomPacketPayload payload) {
+        if (ServerPlayNetworking.canSend(caster, payload.type())) ServerPlayNetworking.send(caster, payload);
+        for (var viewer : PlayerLookup.tracking(caster)) {
+            if (viewer != caster && ServerPlayNetworking.canSend(viewer, payload.type())) {
+                ServerPlayNetworking.send(viewer, payload);
+            }
+        }
+    }
+
     @Override
     public void onInitialize() {
         PayloadTypeRegistry.clientboundPlay().register(LaserBeamPayload.TYPE, LaserBeamPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ProjectileShotPayload.TYPE, ProjectileShotPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(GrassUsePayload.TYPE, GrassUsePayload.STREAM_CODEC);
         LaserRedstone.register();
         ItemComponentTooltipProviderRegistry.addAfter(APPEARANCE, TRAITS);
         var id = Identifier.fromNamespaceAndPath("sceptre", "sceptre");
