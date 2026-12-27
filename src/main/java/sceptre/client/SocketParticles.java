@@ -34,6 +34,7 @@ record SocketParticles(Kind kind, float age, float strength, long seed) {
         }
     }
 
+    private static final float SIZE_SCALE = 1.3F;
     private static final float BURST_TICKS = 5;
 
     static SocketParticles shot(float age, long seed) {
@@ -163,7 +164,7 @@ record SocketParticles(Kind kind, float age, float strength, long seed) {
 
     private static void quad(PoseStack.Pose pose, VertexConsumer vertices, TextureAtlasSprite sprite,
                              float x, float y, float z, float size, int color, float u, float v, float span) {
-        float r = size * 0.5F;
+        float r = size * SIZE_SCALE * 0.5F;
         float u0 = sprite.getU(u), u1 = sprite.getU(u + span);
         float v0 = sprite.getV(v), v1 = sprite.getV(v + span);
         vertex(pose, vertices, x - r, y - r, z, u0, v1, color);
