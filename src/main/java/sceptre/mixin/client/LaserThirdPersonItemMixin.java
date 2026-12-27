@@ -20,6 +20,6 @@ abstract class LaserThirdPersonItemMixin {
             target = "Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V"))
     private void sceptre$placeCastingStaff(ArmedEntityRenderState state, ItemStackRenderState item, ItemStack stack,
             HumanoidArm arm, PoseStack pose, SubmitNodeCollector collector, int light, CallbackInfo ci) {
-        if (state instanceof AvatarRenderState avatar) CastingPose.placeThirdPersonItem(avatar, arm, item, pose);
+        if (state instanceof AvatarRenderState avatar) CastingPose.placeThirdPersonItem(avatar, arm, item, pose, collector);
     }
 }

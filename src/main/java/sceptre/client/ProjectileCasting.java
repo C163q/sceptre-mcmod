@@ -126,7 +126,8 @@ public final class ProjectileCasting {
             var socket = eye.add(reference.socket()).add(forward.scale(-0.065 * scale * recoil))
                     .add(up.scale(0.055 * scale * recoil));
             return new CastingPose.Casting(arm, socket, Vec3.ZERO, LaserAim.RAISE_TICKS,
-                    ease(progress), lastFrame - fired < 1.5 ? 2 : 1, -0.07F * recoil, true);
+                    ease(progress), lastFrame - fired < 1.5 ? 2 : 1, -0.07F * recoil, true,
+                    SocketParticles.shot((float) (lastFrame - fired), (long) fired + player.getId()));
         }
 
         private static float ease(float t) {

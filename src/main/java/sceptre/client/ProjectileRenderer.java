@@ -4,13 +4,11 @@ import java.util.HashMap;
 import java.util.Map;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.ThrownItemRenderState;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -89,16 +87,6 @@ final class ProjectileRenderer extends ThrownItemRenderer<MagicProjectile> {
         var launch = new Launch(muzzle, shot.casterId(), level.getGameTime());
         if (level.getEntity(shot.projectileId()) instanceof MagicProjectile projectile) start(projectile, launch);
         else launches.put(shot.projectileId(), launch);
-
-        for (int i = 0; i < 4; i++) {
-            var spark = muzzle.offsetRandom(level.getRandom(), 0.45F * owner.getScale());
-            var particle = Minecraft.getInstance().particleEngine.createParticle(ParticleTypes.ELECTRIC_SPARK,
-                    spark.x, spark.y, spark.z, 0, 0.02, 0);
-            if (particle != null) {
-                particle.scale(0.45F);
-                particle.setLifetime(4);
-            }
-        }
     }
 
     private static boolean blocked(Player owner, Vec3 a, Vec3 b) {

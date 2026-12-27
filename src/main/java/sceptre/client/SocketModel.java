@@ -32,6 +32,10 @@ record SocketModel() implements ItemModel.Unbaked {
     static final RenderStateDataKey<SocketLayer> SOCKET_LAYER = RenderStateDataKey.create();
 
     record SocketLayer(ItemTransform display, LayerRenderState layer, Mesh mesh) {
+        Material.Baked particle() {
+            return mesh.particle();
+        }
+
         void setBrightness(float brightness) {
             layer.setQuads(brightness > 1 ? mesh.lit() : mesh.quads());
             var colors = mesh.tints();

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.GameRenderState;
@@ -24,7 +25,7 @@ public final class CastingPose {
     private static final RenderStateDataKey<ThirdPersonPose> THIRD_PERSON_POSE = RenderStateDataKey.create();
 
     record Casting(HumanoidArm arm, Vec3 socket, Vec3 ray, float age, float hold, float brightness,
-                   float sway, boolean projectile) {}
+                   float sway, boolean projectile, SocketParticles particles) {}
 
     private record ArmPose(Vector3f pivot, Quaternionf rotation) {}
     private record ThirdPersonPose(Matrix4fc item, ArmPose staffArm, ArmPose otherArm, float supportBlend) {}
@@ -76,8 +77,8 @@ public final class CastingPose {
     }
 
     public static void placeFirstPersonItem(AvatarRenderState avatar, HumanoidArm arm,
-                                            ItemStackRenderState item, PoseStack pose) {
-        placeItem(avatar, avatar.getData(FIRST_PERSON_CASTING), arm, item, pose, avatar.getData(FIRST_PERSON_POSE), true);
+                                            ItemStackRenderState item, PoseStack pose, SubmitNodeCollector collector) {
+        placeItem(avatar, avatar.getData(FIRST_PERSON_CASTING), arm, item, pose, collector, avatar.getData(FIRST_PERSON_POSE), true);
     }
 
     public static void prepareThirdPerson(AvatarRenderState avatar, HumanoidModel<?> model, PoseStack rootPose) {
@@ -145,13 +146,13 @@ public final class CastingPose {
     }
 
     public static void placeThirdPersonItem(AvatarRenderState avatar, HumanoidArm arm,
-                                            ItemStackRenderState item, PoseStack pose) {
+                                            ItemStackRenderState item, PoseStack pose, SubmitNodeCollector collector) {
         var casting = avatar.getData(THIRD_PERSON_POSE);
-        placeItem(avatar, avatar.getData(CASTING), arm, item, pose, casting == null ? null : casting.item(), false);
+        placeItem(avatar, avatar.getData(CASTING), arm, item, pose, collector, casting == null ? null : casting.item(), false);
     }
 
     private static void placeItem(AvatarRenderState avatar, Casting casting, HumanoidArm arm, ItemStackRenderState item,
-                                  PoseStack pose, Matrix4fc target, boolean firstPerson) {
+                                  PoseStack pose, SubmitNodeCollector collector, Matrix4fc target, boolean firstPerson) {
         var socket = item.getData(SocketModel.SOCKET_LAYER);
         if (socket == null) return;
         boolean active = casting != null && casting.arm() == arm;
@@ -168,6 +169,9 @@ public final class CastingPose {
             transform = firstPerson ? blendGrip(current, target, casting.hold()) : blend(current, target, casting.hold());
         }
         if (casting.projectile()) ProjectileRenderer.recordSocket(avatar, arm, transform, firstPerson);
+        if (casting.particles() != null) {
+            casting.particles().submit(pose, collector, transform, socket.particle());
+        }
         pose.setIdentity();
         pose.mulPose(transform);
         pose.mulPose(display.pose().invert());

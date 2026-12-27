@@ -246,7 +246,7 @@ final class LaserRenderer {
             Vec3 ray = line.end().subtract(line.start()).normalize();
             float sway = firing ? energySway(age, beam.color()) : 0;
             poses.put(caster.getId(), new CastingPose.Casting(beam.arm(),
-                    socket.subtract(camera.pos), ray, age, hold, Mth.lerp(hold, 1, channel.brightness(time)), sway, false));
+                    socket.subtract(camera.pos), ray, age, hold, Mth.lerp(hold, 1, channel.brightness(time)), sway, false, null));
             if (firing && (!inFirstPerson || local.id != caster.getId())) {
                 var drawn = clipBeam(caster, beam, line, channel.width(time));
                 if (drawn != null) meshes.add(drawn);
@@ -295,7 +295,7 @@ final class LaserRenderer {
             }
         }
         avatar.setData(CastingPose.FIRST_PERSON_CASTING,
-                new CastingPose.Casting(arm, reference.socket(), ray, age, hold, brightness, sway, false));
+                new CastingPose.Casting(arm, reference.socket(), ray, age, hold, brightness, sway, false, null));
     }
 
     private static HumanoidArm castingArm(Player caster) {

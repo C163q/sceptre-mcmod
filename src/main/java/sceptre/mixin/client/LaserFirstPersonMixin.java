@@ -24,6 +24,6 @@ abstract class LaserFirstPersonMixin {
         if (!SceptreItem.usesCastingPose(stack) && SceptreItem.projectileCooldown(stack) == 0) return;
         var avatar = player.avatarRenderState;
         var item = hand == InteractionHand.MAIN_HAND ? hands.mainHandRenderState : hands.offHandRenderState;
-        CastingPose.placeFirstPersonItem(avatar, hand.asArm(avatar.mainArm), item, pose);
+        CastingPose.placeFirstPersonItem(avatar, hand.asArm(avatar.mainArm), item, pose, collector);
     }
 }
