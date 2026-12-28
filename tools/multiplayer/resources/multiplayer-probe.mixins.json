@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "multiplayer.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["Controls", "Frame", "Beam", "Pose"],
+  "injectors": { "defaultRequire": 1 }
+}

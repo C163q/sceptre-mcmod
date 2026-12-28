@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "sceptre_multiplayer_probe",
+  "version": "1",
+  "environment": "client",
+  "mixins": ["multiplayer-probe.mixins.json"],
+  "depends": { "sceptre": "*", "minecraft": "26.3" }
+}

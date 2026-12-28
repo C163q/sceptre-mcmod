@@ -8,6 +8,7 @@
 | --- | --- |
 | 划分任务、验证、提交与合并 | [开发流程](workflow.md) |
 | 确认目标版本、构建 JAR、安装试用 | [工程环境与构建](setup.md) |
+| 验证施法者和旁观者的同步表现 | [本地多人实机验证](multiplayer.md) |
 | 修改杖体、贴图、装填位置或休闲握姿 | [权杖模型与握姿](modelling/sceptre.md) |
 | 添加装填物、调整近战属性或冷却 | [权杖装填与能力分配](mechanics/sceptre.md) |
 | 添加弹射物特性、修改轨迹、击退或药效 | [魔法弹射物](mechanics/magic-projectile.md) |
