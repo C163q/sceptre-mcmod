@@ -23,6 +23,7 @@ import net.minecraft.util.Util;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.ItemStack;
+import sceptre.FallingBlockGroup;
 import sceptre.LaserBeamPayload;
 import sceptre.MagicProjectile;
 import sceptre.SceptreMod;
@@ -133,9 +134,9 @@ public final class MultiplayerProbe {
             row.addProperty("end", drawn.end().toString());
         }
         for (var entity : mc.level.entitiesForRendering()) {
-            if (entity instanceof MagicProjectile || entity instanceof PrimedTnt) {
+            if (entity instanceof MagicProjectile || entity instanceof PrimedTnt || entity instanceof FallingBlockGroup) {
                 row.addProperty("entity", entity.getId());
-                row.addProperty("type", entity instanceof MagicProjectile ? "shot" : "tnt");
+                row.addProperty("type", entity instanceof MagicProjectile ? "shot" : entity instanceof PrimedTnt ? "tnt" : "obsidian");
                 row.addProperty("z", entity.getZ());
                 if (entity instanceof MagicProjectile shot) row.addProperty("offset", shot.displayWeight(0));
             }
@@ -143,7 +144,12 @@ public final class MultiplayerProbe {
         String fx = row.has("fx") ? row.get("fx").getAsString() : "";
         // Capture launch and flight separately: local prediction can precede the entity spawn.
         boolean launched = capture != null && (capture.equals("now") || capture.equals(fx));
-        boolean moving = flight && row.has("z") && row.get("z").getAsDouble() > (scene.equals("tnt") ? 2 : 0);
+        double threshold = switch (scene) {
+            case "obsidian" -> 6;
+            case "tnt" -> 2;
+            default -> 0;
+        };
+        boolean moving = flight && row.has("z") && row.get("z").getAsDouble() > threshold;
         if (launched || moving) {
             Path path = Path.of(scene + (moving ? "-flight.png" : ".png"));
             Screenshot.takeScreenshot(renderer.mainRenderTarget(), image -> Util.ioPool().execute(() -> {
@@ -156,7 +162,7 @@ public final class MultiplayerProbe {
                 }
             }));
             row.addProperty("image", path.toString());
-            flight = launched && (scene.equals("tnt") || scene.equals("shot"));
+            flight = launched && (scene.equals("tnt") || scene.equals("shot") || scene.equals("obsidian"));
             capture = null;
         }
         Files.writeString(Path.of("frames.jsonl"), row + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);

@@ -159,3 +159,57 @@ def exercise(session, network):
     session.action("Caster", "release")
     idle(session)
     capture(session, "switched")
+
+    session.console("tp Caster 0.5 80 -0.5 0 0", "tp Viewer -8.5 80 11.5 -115 -6",
+                    "fill -3 80 14 3 85 14 bedrock")
+    equipment(session, "obsidian", loaded=False)
+    session.action("Caster", "tap")
+    both(session, "load obsidian", lambda r: r.get("socket") and r["main"] == "minecraft:obsidian"
+         and r["off"] == "minecraft:air")
+    time.sleep(0.5)
+    session.console("attribute Caster minecraft:attack_damage get", "attribute Caster minecraft:attack_speed get")
+    scene(session, "obsidian-charge")
+    session.action("Caster", "use")
+    both(session, "charging obsidian", lambda r: r.get("charge", 0) > 0.55)
+    capture(session, "obsidian-charge")
+    session.action("Caster", "release")
+    idle(session)
+    scene(session, "obsidian", "burst")
+    session.action("Caster", "use")
+    if network.profile == "stall":
+        session.wait("obsidian near full charge", lambda: latest(session, "Caster").get("charge", 0) > 0.91)
+        network.stall("obsidian")
+    session.wait("obsidian cooldown", lambda: latest(session, "Caster").get("cooldown"))
+    session.action("Caster", "release")
+    images(session, "obsidian")
+    images(session, "obsidian-flight")
+    both(session, "settled", lambda r: "main" in r and "entity" not in r and "arm" not in r)
+    time.sleep(0.5)
+    capture(session, "landed")
+    # Check every cell against a reference cube behind the wall.
+    session.console("fill -1 80 15 1 82 17 obsidian",
+                    "execute if blocks -1 80 11 1 82 13 -1 80 15 all run say cube-complete")
+    session.wait("27 placed cells", lambda: "cube-complete" in server.read_text(errors="replace"))
+    impact_checks(session, server)
+
+
+def impact_checks(session, server):
+    # Run above the camera stage. Keep both the reference and test cells in loaded chunks.
+    session.console("tick freeze", "fill 1 99 1 3 99 3 stone", "fill 1 100 1 3 102 3 obsidian")
+    for x, speed in ((5, 1.26), (9, 1.27), (13, 3.0)):
+        session.console(f"fill {x} 99 1 {x+2} 99 3 stone",
+                        f"summon sceptre:obsidian_group {x+1}.5 100 2.5 {{Motion:[0d,-{speed}d,0d],NoGravity:1b}}")
+    session.console("setblock 14 99 2 bedrock", "setblock 2 106 2 bedrock", "setblock 2 107 2 chest",
+                    "summon sceptre:obsidian_group 2.5 105 2.5", "tick step 1")
+    # A stepped tick may be scheduled after the console command batch.
+    time.sleep(0.5)
+    session.console("execute if blocks 1 99 1 3 102 3 5 99 1 all run say cost-equal",
+                    "execute if blocks 1 110 1 3 110 3 9 99 1 all if entity @e[type=sceptre:obsidian_group] run say pierced",
+                    "setblock 2 99 2 bedrock",
+                    "execute if blocks 1 99 1 3 102 3 13 99 1 all run say blocked-batch",
+                    "setblock 2 101 2 bedrock", "setblock 2 102 2 chest",
+                    "execute if blocks 1 100 1 3 102 3 1 105 1 all "
+                    'if entity @e[type=item,nbt={Item:{id:"minecraft:obsidian",count:2}}] run say partial-placement')
+    for marker in ("cost-equal", "pierced", "blocked-batch", "partial-placement"):
+        session.wait(marker, lambda: marker in server.read_text(errors="replace"))
+    session.console("tick unfreeze")
