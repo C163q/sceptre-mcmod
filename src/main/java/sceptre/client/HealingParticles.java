@@ -56,6 +56,6 @@ final class HealingParticles {
     static SocketParticles effect(AvatarRenderState avatar, HumanoidArm arm) {
         var burst = avatar.getData(HEALING);
         if (burst == null || burst.arm() != arm) return null;
-        return new SocketParticles(SocketParticles.Kind.HEAL, burst.age(), 1, avatar.id);
+        return new SocketParticles(SocketParticles.Kind.HEAL, burst.age(), avatar.id);
     }
 }

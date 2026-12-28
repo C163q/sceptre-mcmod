@@ -79,20 +79,18 @@ final class LaserRenderer {
         }
 
         CastingPose.Particles particles(Player caster, double time, boolean held, FocusHud.Frame local) {
-            if (beam.focus().isPresent()) {
-                var stack = beam.arm() == caster.getMainArm() ? caster.getMainHandItem() : caster.getOffhandItem();
-                var skill = SceptreItem.focusFor(stack);
-                if (focusSkill == null) focusSkill = skill;
-                if (skill == null || skill != focusSkill) return null;
-                if (skill == FocusCharge.LIGHTNING) {
-                    var ring = beam.focus().get();
-                    float elapsed = held ? 0 : (float) (time - releasedAt);
-                    float burst = beam.pulse() ? (float) (time - sampledAt) : -1;
-                    if (held || Double.isNaN(focusRadius)) focusRadius = local == null ? ring.radius() : local.radius();
-                    return FocusParticles.sample(skill, focusRadius, age(time), elapsed, burst, particleSeed);
-                }
-            }
-            return held ? SocketParticles.held(caster, beam, age(time), local) : null;
+            if (beam.focus().isEmpty()) return held ? SocketParticles.held(caster, beam, age(time)) : null;
+
+            var stack = beam.arm() == caster.getMainArm() ? caster.getMainHandItem() : caster.getOffhandItem();
+            var skill = SceptreItem.focusFor(stack);
+            if (focusSkill == null) focusSkill = skill;
+            if (skill == null || skill != focusSkill) return null;
+            var ring = beam.focus().get();
+            if (held || Double.isNaN(focusRadius)) focusRadius = local == null ? ring.radius() : local.radius();
+            // A predicted ring can close before the server decides whether the cast succeeds.
+            float burst = skill.complete(ring) ? (float) (time - sampledAt) : -1;
+            float elapsed = held ? 0 : (float) (time - releasedAt);
+            return FocusParticles.sample(skill, focusRadius, age(time), elapsed, burst, particleSeed);
         }
 
         Segment sample(double time) {

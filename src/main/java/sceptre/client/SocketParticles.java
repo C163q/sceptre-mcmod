@@ -19,13 +19,12 @@ import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
 import sceptre.LaserAim;
 import sceptre.LaserBeamPayload;
-import sceptre.SceptreItem;
 import sceptre.SceptreMod;
 
 /** Short, frame-sampled effects in the coordinate space of the displayed socket. */
-record SocketParticles(Kind kind, float age, float strength, long seed) implements CastingPose.Particles {
+record SocketParticles(Kind kind, float age, long seed) implements CastingPose.Particles {
     enum Kind {
-        FRAGMENTS(null), DUST("generic_6"), STARS("glitter_7"), FLAME("flame"), HEAL("glint");
+        FRAGMENTS(null), DUST("generic_6"), STARS("glitter_7"), HEAL("glint");
 
         final Identifier sprite;
 
@@ -38,24 +37,17 @@ record SocketParticles(Kind kind, float age, float strength, long seed) implemen
     private static final float BURST_TICKS = 5;
 
     static SocketParticles shot(float age, long seed) {
-        return age < BURST_TICKS ? new SocketParticles(Kind.FRAGMENTS, age, 1, seed) : null;
+        return age < BURST_TICKS ? new SocketParticles(Kind.FRAGMENTS, age, seed) : null;
     }
 
-    static SocketParticles held(Player player, LaserBeamPayload beam, float age, FocusHud.Frame local) {
+    static SocketParticles held(Player player, LaserBeamPayload beam, float age) {
         var stack = beam.arm() == player.getMainArm() ? player.getMainHandItem() : player.getOffhandItem();
         var socket = stack.get(SceptreMod.SOCKET);
         if (socket == null) return null;
         var item = socket.item().value();
-        if (beam.focus().isPresent()) {
-            var skill = SceptreItem.focusFor(stack);
-            if (skill == null) return null;
-            double radius = local == null ? beam.focus().get().radius() : local.radius();
-            float charge = (float) ((skill.maximum() - radius) / (skill.maximum() - skill.minimum()));
-            return new SocketParticles(Kind.FLAME, age, 0.5F + 0.5F * charge, player.getId());
-        }
         if (!beam.firing()) return null;
         var kind = item == Items.REDSTONE_BLOCK ? Kind.DUST : Kind.STARS;
-        return new SocketParticles(kind, Math.max(0, age - LaserAim.RAISE_TICKS), 1, player.getId());
+        return new SocketParticles(kind, Math.max(0, age - LaserAim.RAISE_TICKS), player.getId());
     }
 
     @Override
@@ -125,15 +117,9 @@ record SocketParticles(Kind kind, float age, float strength, long seed) implemen
                     z = 0.13F;
                     size = 0.075F;
                 }
-                case FLAME -> {
-                    color = ARGB.color(fade, 0xFFFFFFFF);
-                    x = (i % 2 == 0 ? 1 : -1) * (0.21F + 0.08F * random.nextFloat() + 0.03F * (float) Math.sin(8 * t));
-                    y = -0.13F + 0.55F * t;
-                    size *= 1.9F - t;
-                }
                 default -> throw new IllegalStateException();
             }
-            quad(origin, vertices, sprite, x, y, z, size * strength * SIZE_SCALE, color, 0, 0, 1);
+            quad(origin, vertices, sprite, x, y, z, size * SIZE_SCALE, color, 0, 0, 1);
         }
     }
 
