@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -326,8 +327,11 @@ final class LaserRenderer {
     }
 
     private static HumanoidArm castingArm(Player caster) {
-        return caster.isUsingItem() && SceptreItem.usesCastingPose(caster.getUseItem())
-                ? caster.getUsedItemHand().asArm(caster.getMainArm()) : null;
+        if (!caster.isUsingItem()) return null;
+        var hand = caster.getUsedItemHand();
+        // On entering tracking range the use flag can arrive before the equipment packet.
+        var stack = caster instanceof RemotePlayer ? caster.getItemInHand(hand) : caster.getUseItem();
+        return SceptreItem.usesCastingPose(stack) ? hand.asArm(caster.getMainArm()) : null;
     }
 
     private static DrawnBeam clipBeam(Player caster, LaserBeamPayload beam, Segment line, float width) {
