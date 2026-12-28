@@ -151,7 +151,8 @@ final class LaserRenderer {
 
         boolean animate(Player caster, double time, Vec3 socket) {
             boolean held = activeArm(caster, time) == beam.arm();
-            boolean fresh = beam.pulse() || time - packetTick <= 4;
+            // Keep a confirmed cast through a brief network stall, only while the same arm is in use.
+            boolean fresh = beam.pulse() || time - packetTick <= (wasHeld ? ACTIVE_TIMEOUT : START_TIMEOUT);
             if (held && fresh && (Double.isNaN(releasedAt) || timedOut)) {
                 releasedAt = Double.NaN;
                 timedOut = false;
@@ -193,6 +194,8 @@ final class LaserRenderer {
     private static final RenderStateDataKey<RenderBeams> BEAMS = RenderStateDataKey.create();
     private static final double[] PROFILE = {-1, -0.30, 0, 0.30, 1};
 
+    private static final int START_TIMEOUT = 4;
+    private static final int ACTIVE_TIMEOUT = 12; // 500 ms at 20 TPS plus two ticks for packet and frame timing.
     private static final int PULSE_TICKS = 3;
     private static final int RELEASE_TICKS = 5;
     private final FocusHud focusHud = new FocusHud();
@@ -256,7 +259,7 @@ final class LaserRenderer {
             }
             var line = channel.sample(time);
             boolean held = channel.animate(caster, time, line.start());
-            if ((!channel.wasHeld && time - channel.packetTick > 4) || time - channel.releasedAt >= RELEASE_TICKS) {
+            if ((!channel.wasHeld && time - channel.packetTick > START_TIMEOUT) || time - channel.releasedAt >= RELEASE_TICKS) {
                 iterator.remove();
                 continue;
             }
