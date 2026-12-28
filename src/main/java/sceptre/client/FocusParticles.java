@@ -86,10 +86,10 @@ record FocusParticles(FocusCharge skill, float age, float charge, float opacity,
             out.draw(spark, 0, 0, 0, 0.32F * (1 - t), ARGB.color(1 - t, 0xFFFFFFFF));
             for (int i = 0; i < count; i++) {
                 double angle = (i + random.nextFloat()) * Math.TAU / count;
-                float radius = (0.18F + random.nextFloat() * 0.2F) * (0.22F + 0.78F * t * (2 - t));
+                float radius = (0.27F + random.nextFloat() * 0.30F) * (0.22F + 0.78F * t * (2 - t));
                 float x = (float) Math.cos(angle) * radius, y = (float) Math.sin(angle) * radius;
                 out.arc(solid, x, y, 0.014F * (1 - t), ARGB.color(1 - t, 0xFF8CEAFF));
-                out.draw(spark, x, y, 0, 0.11F - 0.06F * t, ARGB.color(1 - t, 0xFFFFFFFF));
+                out.draw(spark, x, y, 0, 0.11F - 0.06F * t, ARGB.color(1 - t * t, 0xFFFFFFFF));
             }
             return;
         }
@@ -118,13 +118,17 @@ record FocusParticles(FocusCharge skill, float age, float charge, float opacity,
     private void fuse(Sprites out, TextureAtlasSprite flame, TextureAtlasSprite smoke, Vector3f up, int count) {
         var random = new Random(seed);
         boolean fired = burst >= 0;
+        // Spread the burst early, while the sparks are bright and the staff is still raised.
+        float progress = fired ? burst / 4 : 0;
+        float expansion = progress * (2 - progress);
+        if (fired) count += count / 2;
         for (int i = 0; i < count / 2; i++) {
             float phase = 2F * i / count;
-            float cycle = fired ? burst / 4 : age / 9 + phase;
+            float cycle = fired ? progress : age / 9 + phase;
             float t = cycle - (int) cycle;
             random.setSeed(seed ^ (int) cycle * 0x85EBCA77L ^ i * 0x9E3779B9L);
             float rise = t * (fired ? 0.19F : 0.32F);
-            float spread = fired ? 0.05F + 0.15F * t : 0.07F * t;
+            float spread = fired ? 0.05F + 0.30F * expansion : 0.07F * t;
             double angle = (phase + random.nextFloat() * 0.2F) * Math.TAU;
             float x = up.x * rise + (float) Math.cos(angle) * spread;
             float y = up.y * rise + (float) Math.sin(angle) * spread;
@@ -137,11 +141,11 @@ record FocusParticles(FocusCharge skill, float age, float charge, float opacity,
             float phase = (float) i / count;
             float weight = fired ? 1 : ramp((charge + 0.28F - phase) * 4);
             if (weight == 0) continue;
-            float cycle = fired ? burst / 4 : age / (4 - phase * 2) + phase * 1.62F;
+            float cycle = fired ? progress : age / (4 - phase * 2) + phase * 1.62F;
             float t = cycle - (int) cycle;
             random.setSeed(seed ^ (int) cycle * 0x9E3779B9L ^ i * 0x85EBCA77L);
             double angle = fired ? (i + random.nextFloat()) * Math.TAU / count : random.nextFloat() * Math.TAU;
-            float distance = fired ? (0.07F + 0.33F * t) * (0.56F + random.nextFloat() * 0.58F)
+            float distance = fired ? (0.07F + 0.63F * expansion) * (0.56F + random.nextFloat() * 0.58F)
                     : (0.06F + 0.1F * random.nextFloat()) * t;
             float rise = t * (0.22F - 0.12F * t);
             float x = up.x * rise + (float) Math.cos(angle) * distance;
