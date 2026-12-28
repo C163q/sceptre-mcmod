@@ -170,13 +170,10 @@ final class LaserRenderer {
 
     private static final class FirstPersonMotion {
         HumanoidArm arm;
-        double lastFrame;
         float progress;
         float age;
 
-        void update(HumanoidArm activeArm, double time) {
-            float elapsed = (float) Math.max(0, time - lastFrame);
-            lastFrame = time;
+        void update(HumanoidArm activeArm, float elapsed) {
             if (activeArm != null && activeArm != arm) {
                 arm = activeArm;
                 progress = age = 0;
@@ -202,6 +199,7 @@ final class LaserRenderer {
     private final Map<Integer, Channel> received = new HashMap<>();
     private FirstPersonMotion firstPerson = new FirstPersonMotion();
     private Level world;
+    private double lastFrame;
 
     void register() {
         HudElementRegistry.attachElementBefore(VanillaHudElements.CROSSHAIR,
@@ -224,6 +222,7 @@ final class LaserRenderer {
             received.clear();
             focusHud.reset();
             firstPerson = new FirstPersonMotion();
+            lastFrame = 0;
             world = level;
         }
     }
@@ -239,13 +238,15 @@ final class LaserRenderer {
         boolean inFirstPerson = local != null && camera.isFirstPerson;
         Player localPlayer = local != null && level.getEntity(local.id) instanceof Player player ? player : null;
         float partial = context.deltaTracker().getGameTimeDeltaPartialTick(false);
-        double time = (double) tick + partial;
+        // Server clock corrections after a stall must not replay a finished burst or reverse the release.
+        double time = Math.max(lastFrame, (double) tick + partial);
         var channelForPlayer = local == null ? null : received.get(local.id);
         HumanoidArm active = localPlayer == null ? null : castingArm(localPlayer);
         if (localPlayer != null && active == null && channelForPlayer != null && channelForPlayer.beam.pulse()) {
             active = channelForPlayer.activeArm(localPlayer, time);
         }
-        firstPerson.update(active, time);
+        firstPerson.update(active, (float) (time - lastFrame));
+        lastFrame = time;
         if (received.isEmpty() && (!inFirstPerson || firstPerson.arm == null)) return;
 
         var meshes = new ArrayList<DrawnBeam>();
