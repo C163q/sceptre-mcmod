@@ -20,9 +20,11 @@
 
 [TNT](../../player/blocks/tnt.md)通过 [TntLaunch](../../../src/main/java/sceptre/TntLaunch.java) 检查眼睛到杖头的碰撞和原版 TNT 实体所占空间，普通玻璃也会阻挡。服务端在完全举起的杖头位置生成以玩家为点燃者的 `PrimedTnt`，保留原版引信和爆炸威力。发射方向在以视线为轴的圆锥内按立体角均匀取样，速度大小固定。
 
-[LaserBeamPayload](../../../src/main/java/sceptre/LaserBeamPayload.java) 的 `focus` 携带外圈方向和半径，蓄力期间保持举杖。避雷针蓄满时 `firing` 为真，TNT 蓄满时只同步收圈，不绘制光束。
+[黑曜石](../../player/blocks/obsidian.md)通过 [ObsidianLaunch](../../../src/main/java/sceptre/ObsidianLaunch.java) 在玩家前方生成一个[组合下落方块实体](falling-groups.md)。平射时生成中心比眼睛高 0.8 格，向上或向下时逐渐减小抬高量。生成距离由玩家包围盒和方块组尺寸决定，另留半格供落地对齐。只检查建造能力，允许生成位置已有方块，第一次碰撞统一处理。客户端使用原版实体追踪，蓄力时紫色粒子环绕杖头。
 
-TNT 与魔法弹射物共用 [ProjectileShotPayload](../../../src/main/java/sceptre/ProjectileShotPayload.java) 标记发射者和实体编号。[LaunchedTntMixin](../../../src/main/java/sceptre/mixin/client/LaunchedTntMixin.java) 只在发射者第一人称下将刚射出的 TNT 从原尺寸的 25% 放大到正常大小，过渡持续 3 游戏刻。实体位置和碰撞箱始终按原版处理。
+[LaserBeamPayload](../../../src/main/java/sceptre/LaserBeamPayload.java) 的 `focus` 携带外圈方向和半径，蓄力期间保持举杖。避雷针蓄满时 `firing` 为真，TNT 和黑曜石蓄满时只同步收圈，不绘制光束。
+
+黑曜石方块组、TNT 与魔法弹射物共用 [ProjectileShotPayload](../../../src/main/java/sceptre/ProjectileShotPayload.java) 标记发射者和实体编号。[LaunchedTntMixin](../../../src/main/java/sceptre/mixin/client/LaunchedTntMixin.java) 只在发射者第一人称下将刚射出的 TNT 从原尺寸的 25% 放大到正常大小，过渡持续 3 游戏刻。[GroupRenderer](../../../src/main/java/sceptre/client/GroupRenderer.java) 在施法者第一人称下用 4 游戏刻把黑曜石方块组从原尺寸的 18% 放大到正常大小。二者都只做视觉缩放，不改变位置和碰撞箱。
 
 ## 外圈显示
 

@@ -22,6 +22,19 @@ enum FocusedCast {
             return SceptreLaser.strike(level, caster, arm, age, ring);
         }
     },
+    OBSIDIAN(FocusCharge.OBSIDIAN, 240) {
+        @Override
+        boolean ready(Player caster, HumanoidArm arm) {
+            return caster.mayBuild();
+        }
+
+        @Override
+        boolean fire(ServerLevel level, ServerPlayer caster, HumanoidArm arm, int age, FocusCharge.Ring ring) {
+            if (!ready(caster, arm) || !ObsidianLaunch.fire(level, caster, arm)) return false;
+            syncPose(caster, arm, age, ring);
+            return true;
+        }
+    },
     TNT(FocusCharge.TNT, 30) {
         @Override
         boolean ready(Player caster, HumanoidArm arm) {

@@ -6,6 +6,7 @@ import net.minecraft.world.phys.Vec3;
 public record FocusCharge(double maximum, double minimum, int ticks) {
     public static final FocusCharge LIGHTNING = new FocusCharge(15, 2, 20);
     public static final FocusCharge TNT = new FocusCharge(20, 5, 30);
+    public static final FocusCharge OBSIDIAN = new FocusCharge(12, 2, 60);
     private static final double EPSILON = 1.0E-6;
 
     public record Ring(Vec3 center, double radius) {}

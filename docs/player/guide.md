@@ -14,7 +14,7 @@
 - **发射弹射物**　[石头](blocks/stone.md)、[原木类](blocks/logs.md)、[泥土类](blocks/dirt.md)
 - **治疗与恢复**　[草方块](blocks/grass-block.md)
 - **持续照射**　[信标](blocks/beacon.md)、[红石块](blocks/redstone-block.md)
-- **凝神蓄力**　[避雷针](blocks/lightning-rod.md)、[TNT](blocks/tnt.md)
+- **凝神蓄力**　[避雷针](blocks/lightning-rod.md)、[TNT](blocks/tnt.md)、[黑曜石](blocks/obsidian.md)
 - **红石电路**　[用红石块远程强充能](blocks/redstone-block.md#强充能)
 
 ## 游戏机制

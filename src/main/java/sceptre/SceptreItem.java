@@ -67,6 +67,7 @@ public final class SceptreItem extends Item {
     private static final Loadout REDSTONE = new Loadout(combatAttributes(7, 1.0), SceptreLaser.REDSTONE);
     private static final Loadout LIGHTNING_ROD = new Loadout(STONE.attributes(), FocusedCast.LIGHTNING);
     private static final Loadout TNT = new Loadout(EMPTY_ATTRIBUTES, FocusedCast.TNT);
+    private static final Loadout OBSIDIAN = new Loadout(combatAttributes(10, 1.0), FocusedCast.OBSIDIAN);
     private final MagicProjectileItem projectileItem;
 
     private static PotionContents slowness(int amplifier) {
@@ -75,6 +76,7 @@ public final class SceptreItem extends Item {
 
     private static Loadout loadoutFor(Item item) {
         if (item == Items.TNT) return TNT;
+        if (item == Items.OBSIDIAN) return OBSIDIAN;
         if (item == Items.STONE) return STONE;
         if (item == Items.GRASS_BLOCK) return GRASS;
         if (item == Items.BEACON) return BEACON;
