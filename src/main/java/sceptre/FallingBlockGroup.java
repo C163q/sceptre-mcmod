@@ -1,6 +1,7 @@
 package sceptre;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -22,14 +23,16 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
-/** One entity, one velocity and one landing grid for a solid cube of blocks. */
+/** One entity, one velocity and one landing grid for all occupied cells. */
 public final class FallingBlockGroup extends Entity {
-    record Profile(BlockState state, int side, double launchSpeed, double launchDamage, double hitLoss, double breakLoss) {
+    record Profile(BlockState state, GroupShape shape, double launchSpeed, double launchDamage, double hitLoss, double breakLoss) {
         float damageAt(double speed) {
             return (float) (launchDamage * speed / launchSpeed);
         }
     }
-    static final Profile OBSIDIAN = new Profile(Blocks.OBSIDIAN.defaultBlockState(), 3, 1.5, 16, 0.15, 0.05);
+
+    static final Profile OBSIDIAN = new Profile(Blocks.OBSIDIAN.defaultBlockState(), GroupShape.cube(3), 1.5, 16, 0.15, 0.05);
+    static final Profile BEDROCK = new Profile(Blocks.BEDROCK.defaultBlockState(), GroupShape.BEDROCK, 1.15, 40, 0.05, 0.01);
     private static final double MIN_BREAK_HARDNESS = 0.05;
 
     private final Profile profile;
@@ -51,7 +54,11 @@ public final class FallingBlockGroup extends Entity {
     }
 
     public int side() {
-        return profile.side();
+        return profile.shape().side;
+    }
+
+    public List<BlockPos> cells() {
+        return profile.shape().cells;
     }
 
     @Override
@@ -73,20 +80,26 @@ public final class FallingBlockGroup extends Entity {
         if (!(level() instanceof ServerLevel level) || isRemoved()) return;
         var caster = EntityReference.getPlayer(owner, level);
         if (++age > 600 || (owner != null && caster == null)) {
-            drop(level, side() * side() * side());
+            drop(level, cells().size());
             discard();
             return;
         }
-        touching.removeIf(id -> {
-            var target = level.getEntity(id);
-            return target == null || !target.getBoundingBox().intersects(getBoundingBox().inflate(1.0E-7));
-        });
+        if (!touching.isEmpty()) {
+            var occupied = profile.shape().at(getBoundingBox());
+            touching.removeIf(id -> {
+                var target = level.getEntity(id);
+                if (target == null) return true;
+                var bounds = target.getBoundingBox().inflate(1.0E-7);
+                return occupied.stream().noneMatch(box -> box.intersects(bounds));
+            });
+        }
         applyGravity();
         double remaining = 1;
         while (remaining > 1.0E-7) {
             var velocity = getDeltaMovement();
             var motion = velocity.scale(remaining);
-            var hit = GroupImpact.first(level, getBoundingBox(), motion, caster, touching);
+            var boxes = profile.shape().at(getBoundingBox());
+            var hit = GroupImpact.first(level, getBoundingBox(), boxes, motion, caster, touching);
             setPos(position().add(motion.scale(hit.fraction)));
             if (hit.blocks.isEmpty() && hit.targets.isEmpty()) break;
 
@@ -138,11 +151,11 @@ public final class FallingBlockGroup extends Entity {
 
     private void settle(ServerLevel level, Player caster) {
         var min = BlockPos.containing(getBoundingBox().getMinPosition().add(0.5, 0.5, 0.5));
-        int last = side() - 1;
         int missing = 0;
-        for (var pos : BlockPos.betweenClosed(min, min.offset(last, last, last))) {
+        for (var offset : cells()) {
+            var pos = min.offset(offset);
             if (!mayEdit(level, caster, pos) || !level.getBlockState(pos).isAir()
-                    || !block().canSurvive(level, pos) || !level.setBlockAndUpdate(pos.immutable(), block())) {
+                    || !block().canSurvive(level, pos) || !level.setBlockAndUpdate(pos, block())) {
                 missing++;
             }
         }
@@ -151,8 +164,10 @@ public final class FallingBlockGroup extends Entity {
     }
 
     private void drop(ServerLevel level, int count) {
-        if (count > 0 && level.getGameRules().get(GameRules.ENTITY_DROPS)) {
-            spawnAtLocation(level, new ItemStack(block().getBlock(), count), side() * 0.5F);
+        if (count <= 0 || !level.getGameRules().get(GameRules.ENTITY_DROPS)) return;
+        var stack = new ItemStack(block().getBlock(), count);
+        while (!stack.isEmpty()) {
+            spawnAtLocation(level, stack.split(stack.getMaxStackSize()), side() * 0.5F);
         }
     }
 

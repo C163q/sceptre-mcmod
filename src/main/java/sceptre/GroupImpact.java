@@ -20,9 +20,10 @@ final class GroupImpact {
     final List<LivingEntity> targets = new ArrayList<>();
     double fraction = 1;
 
-    static GroupImpact first(ServerLevel level, AABB box, Vec3 motion, Player owner, Set<UUID> touching) {
+    static GroupImpact first(ServerLevel level, AABB bounds, List<AABB> boxes, Vec3 motion,
+                             Player owner, Set<UUID> touching) {
         var impact = new GroupImpact();
-        var sweep = box.expandTowards(motion).inflate(EPSILON);
+        var sweep = bounds.expandTowards(motion).inflate(EPSILON);
         // Include shapes extending outside their own cell, such as fences.
         for (var pos : BlockPos.betweenClosed(sweep.inflate(1))) {
             if (!level.isInWorldBounds(pos) || !level.hasChunkAt(pos)) continue;
@@ -32,16 +33,23 @@ final class GroupImpact {
             if (shape.isEmpty()) shape = state.getShape(level, pos);
             double first = Double.POSITIVE_INFINITY;
             for (var part : shape.toAabbs()) {
-                first = Math.min(first, entry(box, motion, part.move(pos)));
+                first = Math.min(first, firstEntry(boxes, motion, part.move(pos)));
             }
             if (impact.include(first)) impact.blocks.add(pos.immutable());
         }
         for (var target : level.getEntitiesOfClass(LivingEntity.class, sweep)) {
             if (target == owner || !target.isAlive() || target.isSpectator() || touching.contains(target.getUUID())) continue;
             if (owner != null && target instanceof Player player && !player.canHarmPlayer(owner)) continue;
-            if (impact.include(entry(box, motion, target.getBoundingBox()))) impact.targets.add(target);
+            if (impact.include(firstEntry(boxes, motion, target.getBoundingBox()))) impact.targets.add(target);
         }
         return impact;
+    }
+
+    // Count an obstacle only once even when it overlaps several parts of the group.
+    private static double firstEntry(List<AABB> boxes, Vec3 motion, AABB obstacle) {
+        double first = Double.POSITIVE_INFINITY;
+        for (var box : boxes) first = Math.min(first, entry(box, motion, obstacle));
+        return first;
     }
 
     private boolean include(double time) {

@@ -1,6 +1,7 @@
 package sceptre.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import java.util.List;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.block.BlockModelResolver;
@@ -10,6 +11,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import sceptre.FallingBlockGroup;
 
 final class GroupRenderer extends EntityRenderer<FallingBlockGroup, GroupRenderer.State> {
@@ -19,6 +21,7 @@ final class GroupRenderer extends EntityRenderer<FallingBlockGroup, GroupRendere
     static final class State extends EntityRenderState {
         final BlockModelRenderState model = new BlockModelRenderState();
         int side;
+        List<BlockPos> cells;
         float launchScale;
     }
 
@@ -37,6 +40,7 @@ final class GroupRenderer extends EntityRenderer<FallingBlockGroup, GroupRendere
     public void extractRenderState(FallingBlockGroup group, State state, float partialTick) {
         super.extractRenderState(group, state, partialTick);
         state.side = group.side();
+        state.cells = group.cells();
         // Growing around the center keeps the nearby rear face out of the caster's camera.
         state.launchScale = ProjectileCasting.isLocalProjectile(group.getId())
                 ? 0.18F + 0.82F * Math.clamp((group.tickCount - 1 + partialTick) / 4, 0, 1) : 1;
@@ -52,15 +56,11 @@ final class GroupRenderer extends EntityRenderer<FallingBlockGroup, GroupRendere
             pose.translate(0, n * 0.5F * (1 - scale), 0);
             pose.scale(scale, scale, scale);
         }
-        for (int y = 0; y < n; y++) {
-            for (int z = 0; z < n; z++) {
-                for (int x = 0; x < n; x++) {
-                    pose.pushPose();
-                    pose.translate(x - n * 0.5F, y, z - n * 0.5F);
-                    state.model.submit(pose, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
-                    pose.popPose();
-                }
-            }
+        for (var cell : state.cells) {
+            pose.pushPose();
+            pose.translate(cell.getX() - n * 0.5F, cell.getY(), cell.getZ() - n * 0.5F);
+            state.model.submit(pose, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
+            pose.popPose();
         }
         pose.popPose();
         super.submit(state, pose, collector, camera);

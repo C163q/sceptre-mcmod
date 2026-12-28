@@ -5,6 +5,7 @@
   "item.sceptre.magic_projectile.appearance": "外形：%s",
   "entity.sceptre.magic_projectile": "魔法弹射物",
   "entity.sceptre.obsidian_group": "黑曜石方块组",
+  "entity.sceptre.bedrock_group": "基岩方块组",
   "trait.sceptre.power": "力量 %s",
   "trait.sceptre.punch": "冲击 %s",
   "trait.sceptre.propulsion": "动力 %s",

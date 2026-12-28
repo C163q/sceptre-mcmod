@@ -5,6 +5,7 @@
   "item.sceptre.magic_projectile.appearance": "Appearance: %s",
   "entity.sceptre.magic_projectile": "Magic Projectile",
   "entity.sceptre.obsidian_group": "Obsidian Block Group",
+  "entity.sceptre.bedrock_group": "Bedrock Block Group",
   "trait.sceptre.power": "Power %s",
   "trait.sceptre.punch": "Punch %s",
   "trait.sceptre.propulsion": "Propulsion %s",
