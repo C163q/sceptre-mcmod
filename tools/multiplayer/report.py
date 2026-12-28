@@ -87,6 +87,14 @@ def report(run):
                 f"group attack {name} {value}")
     require("cube-complete" in server, "missing obsidian blocks at impact")
     require("bedrock-complete" in server, "incorrect bedrock shape at impact")
+    for scene, weight in (("shot", 1), ("offhand-shot", 1), ("throw", 0), ("wall-shot", 0)):
+        ids = set()
+        for role, frames in logs.items():
+            spawns = [f["spawn"] for f in frames if f["scene"] == scene and "spawn" in f]
+            require(spawns and all(s["age"] == 0 and s["offset"] == weight for s in spawns),
+                    f"{role}: incorrect {scene} offset in spawn bundle")
+            ids.update(s["id"] for s in spawns)
+        require(len(ids) == 1, f"{scene}: different or duplicate spawn IDs")
     pictures = {}
     for role, frames in logs.items():
         pictures[role] = {Path(f["image"]).stem: f for f in frames if "image" in f}
@@ -110,7 +118,7 @@ def report(run):
         require("beam" in pics["strike"] and pics["strike"].get("fx") == "burst", f"{role}: lightning")
         require(pics["shot"].get("fx") == "FRAGMENTS" and pics["tnt"].get("fx") == "burst",
                 f"{role}: launch particles")
-        require(any(f.get("offset", 0) > 0 for f in frames), f"{role}: projectile muzzle offset not sampled")
+        require(any(f.get("offset", 0) > 0 for f in frames if f["scene"] == "shot"), f"{role}: projectile muzzle offset not sampled")
         for block, cells, landed in (("obsidian", 27, "landed"), ("bedrock", 81, "bedrock-landed")):
             sounds = [f["launchSound"] for f in frames if f["scene"] == block and "launchSound" in f]
             require(sounds == ["minecraft:entity.wither.shoot"], f"{role}: {block} sounds {sounds}")

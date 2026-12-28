@@ -111,6 +111,27 @@ def exercise(session, network):
     images(session, "shot-flight")
     idle(session)
 
+    equipment(session, "stone", left=True)
+    scene(session, "offhand-shot")
+    session.action("Caster", "tap")
+    both(session, "offhand spawn", lambda r: "spawn" in r)
+    idle(session)
+
+    session.console("item replace entity Caster weapon.mainhand with sceptre:magic_projectile 2",
+                    "item replace entity Caster weapon.offhand with air")
+    both(session, "throwable", lambda r: r.get("main") == "sceptre:magic_projectile" and r.get("off") == "minecraft:air")
+    scene(session, "throw")
+    session.action("Caster", "tap")
+    both(session, "hand throw", lambda r: "spawn" in r)
+
+    session.console("setblock 0 81 1 stone")
+    equipment(session, "stone")
+    scene(session, "wall-shot")
+    session.action("Caster", "tap")
+    both(session, "wall spawn", lambda r: "spawn" in r)
+    session.console("setblock 0 81 1 air")
+    idle(session)
+
     equipment(session, "tnt")
     scene(session, "cancel")
     session.action("Caster", "use")

@@ -39,6 +39,14 @@ public final class MultiplayerProbe {
     private static boolean flight;
     private static boolean recoilPending;
     private static long sequence;
+    private static JsonObject spawn;
+
+    public static void spawned(MagicProjectile shot) {
+        spawn = new JsonObject();
+        spawn.addProperty("id", shot.getId());
+        spawn.addProperty("age", shot.tickCount);
+        spawn.addProperty("offset", shot.displayWeight(0));
+    }
 
     public static void tick(Minecraft mc, Runnable use) throws Exception {
         if (!Files.exists(INPUT)) return;
@@ -56,6 +64,7 @@ public final class MultiplayerProbe {
                 mc.gui.setScreen(new TitleScreen());
             } else if (action.startsWith("scene ")) {
                 scene = action.substring(6);
+                spawn = null;
                 capture = null;
                 flight = false;
                 recoilPending = false;
@@ -102,6 +111,7 @@ public final class MultiplayerProbe {
         if (mc.level == null || mc.player == null || mc.gui.screen() != null) return;
         var row = new JsonObject();
         row.addProperty("scene", scene);
+        if (spawn != null) row.add("spawn", spawn);
         if (launchSound != null) {
             row.addProperty("launchSound", launchSound);
             launchSound = null;
