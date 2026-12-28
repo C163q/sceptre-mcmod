@@ -27,6 +27,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import sceptre.FocusCharge;
 import sceptre.LaserAim;
 import sceptre.LaserBeamPayload;
 import sceptre.SceptreItem;
@@ -56,6 +57,9 @@ final class LaserRenderer {
         private Segment to;
         private double sampledAt;
         private double startedAt;
+        private long particleSeed;
+        private FocusCharge focusSkill;
+        private double focusRadius;
 
         void receive(LaserBeamPayload next, long tick) {
             if (beam == null || next.pulse() || next.age() <= beam.age() || next.arm() != beam.arm()) {
@@ -65,10 +69,30 @@ final class LaserRenderer {
                 brightnessAtChange = targetBrightness = 1;
                 socketOffset = null;
                 sampled = null;
+                particleSeed = tick * 17171 + next.casterId();
+                focusSkill = null;
+                focusRadius = Double.NaN;
             }
             changeBrightness(next.raising() || next.firing() || next.focus().isPresent() ? 1 : 0.40F, tick);
             beam = next;
             packetTick = tick;
+        }
+
+        CastingPose.Particles particles(Player caster, double time, boolean held, FocusHud.Frame local) {
+            if (beam.focus().isPresent()) {
+                var stack = beam.arm() == caster.getMainArm() ? caster.getMainHandItem() : caster.getOffhandItem();
+                var skill = SceptreItem.focusFor(stack);
+                if (focusSkill == null) focusSkill = skill;
+                if (skill == null || skill != focusSkill) return null;
+                if (skill == FocusCharge.LIGHTNING) {
+                    var ring = beam.focus().get();
+                    float elapsed = held ? 0 : (float) (time - releasedAt);
+                    float burst = beam.pulse() ? (float) (time - sampledAt) : -1;
+                    if (held || Double.isNaN(focusRadius)) focusRadius = local == null ? ring.radius() : local.radius();
+                    return FocusParticles.sample(skill, focusRadius, age(time), elapsed, burst, particleSeed);
+                }
+            }
+            return held ? SocketParticles.held(caster, beam, age(time), local) : null;
         }
 
         Segment sample(double time) {
@@ -246,7 +270,7 @@ final class LaserRenderer {
             Vec3 ray = line.end().subtract(line.start()).normalize();
             float sway = firing ? energySway(age, beam.color()) : 0;
             var focus = caster == localPlayer ? levelState.getData(FocusHud.FRAME) : null;
-            var particles = held ? SocketParticles.held(caster, beam, age, focus) : null;
+            var particles = channel.particles(caster, time, held, focus);
             poses.put(caster.getId(), new CastingPose.Casting(beam.arm(),
                     socket.subtract(camera.pos), ray, age, hold, Mth.lerp(hold, 1, channel.brightness(time)), sway, false, particles));
             if (firing && (!inFirstPerson || local.id != caster.getId())) {

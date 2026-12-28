@@ -23,9 +23,9 @@ import sceptre.SceptreItem;
 import sceptre.SceptreMod;
 
 /** Short, frame-sampled effects in the coordinate space of the displayed socket. */
-record SocketParticles(Kind kind, float age, float strength, long seed) {
+record SocketParticles(Kind kind, float age, float strength, long seed) implements CastingPose.Particles {
     enum Kind {
-        FRAGMENTS(null), DUST("generic_6"), STARS("glitter_7"), SPARKS("glow"), FLAME("flame"), HEAL("glint");
+        FRAGMENTS(null), DUST("generic_6"), STARS("glitter_7"), FLAME("flame"), HEAL("glint");
 
         final Identifier sprite;
 
@@ -51,15 +51,15 @@ record SocketParticles(Kind kind, float age, float strength, long seed) {
             if (skill == null) return null;
             double radius = local == null ? beam.focus().get().radius() : local.radius();
             float charge = (float) ((skill.maximum() - radius) / (skill.maximum() - skill.minimum()));
-            var kind = item == Items.TNT ? Kind.FLAME : Kind.SPARKS;
-            return new SocketParticles(kind, age, 0.5F + 0.5F * charge, player.getId());
+            return new SocketParticles(Kind.FLAME, age, 0.5F + 0.5F * charge, player.getId());
         }
         if (!beam.firing()) return null;
         var kind = item == Items.REDSTONE_BLOCK ? Kind.DUST : Kind.STARS;
         return new SocketParticles(kind, Math.max(0, age - LaserAim.RAISE_TICKS), 1, player.getId());
     }
 
-    void submit(PoseStack pose, SubmitNodeCollector collector, Matrix4fc model, Material.Baked block) {
+    @Override
+    public void submit(PoseStack pose, SubmitNodeCollector collector, Matrix4fc model, Material.Baked block) {
         var client = Minecraft.getInstance();
         var density = client.options.particles().get();
         if (density == ParticleStatus.MINIMAL) return;
@@ -86,7 +86,7 @@ record SocketParticles(Kind kind, float age, float strength, long seed) {
         var random = new Random(seed);
         for (int i = 0; i < count; i++) {
             float phase = i / (float) count;
-            float cycle = age / (kind == Kind.SPARKS ? 4 : 10) + phase;
+            float cycle = age / 10 + phase;
             int generation = (int) cycle;
             float t = cycle - generation;
             random.setSeed(seed * 17171 + i * 139 + generation * 937);
@@ -116,16 +116,6 @@ record SocketParticles(Kind kind, float age, float strength, long seed) {
                     size = (i % 2 == 0 ? 0.085F : 0.055F) * pulse;
                     z = (float) Math.cos(angle * 2) * 0.08F;
                 }
-                case SPARKS -> {
-                    color = ARGB.color(fade, 0xFF97EFFF);
-                    angle = angle * 3 + generation * 2.4 + 0.1 * Math.sin(13 * t);
-                    float radius = 0.10F + 0.22F * t;
-                    x = (float) Math.cos(angle) * radius;
-                    y = (float) Math.sin(angle) * radius;
-                    // A smaller afterimage turns each brief glint into a radial spark.
-                    quad(origin, vertices, sprite, x * 0.78F, y * 0.78F, z, size * strength * 0.55F,
-                            ARGB.color(fade * 0.7F, 0xFF4ECFFF), 0, 0, 1);
-                }
                 case HEAL -> {
                     float rise = (age - phase * 3) / 9;
                     if (rise <= 0 || rise >= 1) continue;
@@ -143,7 +133,7 @@ record SocketParticles(Kind kind, float age, float strength, long seed) {
                 }
                 default -> throw new IllegalStateException();
             }
-            quad(origin, vertices, sprite, x, y, z, size * strength, color, 0, 0, 1);
+            quad(origin, vertices, sprite, x, y, z, size * strength * SIZE_SCALE, color, 0, 0, 1);
         }
     }
 
@@ -157,14 +147,14 @@ record SocketParticles(Kind kind, float age, float strength, long seed) {
             float x = (float) Math.cos(angle) * distance;
             float y = (float) Math.sin(angle) * distance + 0.12F * t - 0.24F * t * t;
             float size = (0.034F + 0.032F * random.nextFloat()) * (1 - t * 0.55F);
-            quad(origin, vertices, sprite, x, y, random.nextFloat() * 0.16F, size, color,
+            quad(origin, vertices, sprite, x, y, random.nextFloat() * 0.16F, size * SIZE_SCALE, color,
                     random.nextFloat() * 0.75F, random.nextFloat() * 0.75F, 0.25F);
         }
     }
 
-    private static void quad(PoseStack.Pose pose, VertexConsumer vertices, TextureAtlasSprite sprite,
-                             float x, float y, float z, float size, int color, float u, float v, float span) {
-        float r = size * SIZE_SCALE * 0.5F;
+    static void quad(PoseStack.Pose pose, VertexConsumer vertices, TextureAtlasSprite sprite,
+                     float x, float y, float z, float size, int color, float u, float v, float span) {
+        float r = size * 0.5F;
         float u0 = sprite.getU(u), u1 = sprite.getU(u + span);
         float v0 = sprite.getV(v), v1 = sprite.getV(v + span);
         vertex(pose, vertices, x - r, y - r, z, u0, v1, color);
@@ -173,8 +163,8 @@ record SocketParticles(Kind kind, float age, float strength, long seed) {
         vertex(pose, vertices, x - r, y + r, z, u0, v0, color);
     }
 
-    private static void vertex(PoseStack.Pose pose, VertexConsumer vertices, float x, float y, float z,
-                               float u, float v, int color) {
+    static void vertex(PoseStack.Pose pose, VertexConsumer vertices, float x, float y, float z,
+                       float u, float v, int color) {
         vertices.addVertex(pose, x, y, z).setColor(color).setUv(u, v)
                 .setLight(LightCoordsUtil.FULL_BRIGHT).setNormal(pose, 0, 0, 1);
     }

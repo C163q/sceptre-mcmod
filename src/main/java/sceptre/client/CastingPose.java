@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.GameRenderState;
+import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.Vec3;
@@ -24,8 +25,12 @@ public final class CastingPose {
     private static final RenderStateDataKey<Matrix4fc> FIRST_PERSON_POSE = RenderStateDataKey.create();
     private static final RenderStateDataKey<ThirdPersonPose> THIRD_PERSON_POSE = RenderStateDataKey.create();
 
+    interface Particles {
+        void submit(PoseStack pose, SubmitNodeCollector collector, Matrix4fc model, Material.Baked block);
+    }
+
     record Casting(HumanoidArm arm, Vec3 socket, Vec3 ray, float age, float hold, float brightness,
-                   float sway, boolean projectile, SocketParticles particles) {}
+                   float sway, boolean projectile, Particles particles) {}
 
     private record ArmPose(Vector3f pivot, Quaternionf rotation) {}
     private record ThirdPersonPose(Matrix4fc item, ArmPose staffArm, ArmPose otherArm, float supportBlend) {}

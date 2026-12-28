@@ -36,7 +36,7 @@
 
 每次发射魔法弹射物时，从杖头方块模型的粒子贴图中取样碎屑，向外散开并下落。只用本地或追踪到的发射动作计时，收到本地发射的服务端确认时不重复播放。弹射物实体自身的药效粒子仍随弹道移动。
 
-持续技能复用 [LaserRenderer](../../../src/main/java/sceptre/client/LaserRenderer.java) 收到的施法状态。在手持物绘制时从原版粒子图集取样，按杖头的位置和缩放绘制朝向相机的粒子。激光只有在发射时才生成粒子，受阻变暗时停止。红石粉的红色通道取两个独立随机数分别映射到 [0.8, 1] 和 [0.6, 1] 后的乘积。凝神蓄力时用外圈收缩进度控制粒子大小，自己使用本地预测值，旁观者使用同步值。
+持续技能复用 [LaserRenderer](../../../src/main/java/sceptre/client/LaserRenderer.java) 收到的施法状态。在手持物绘制时从原版粒子图集取样，按杖头的位置和缩放绘制朝向相机的粒子。激光只有在发射时才生成粒子，受阻变暗时停止。红石粉的红色通道取两个独立随机数分别映射到 [0.8, 1] 和 [0.6, 1] 后的乘积。[凝神蓄力](focus.md#杖头粒子)按外圈收缩进度调整粒子，自己使用本地预测值，旁观者使用同步值。
 
 草方块自疗成功后，服务端通过 [GrassUsePayload](../../../src/main/java/sceptre/GrassUsePayload.java) 同步施法者和持杖侧。[HealingParticles](../../../src/main/java/sceptre/client/HealingParticles.java) 随原版使用动作短暂显示绿色星点。装入泥土或从其他物品换到泥土杖不会触发自疗反馈。施法通知统一经 [SceptreMod.sendToViewers](../../../src/main/java/sceptre/SceptreMod.java) 发送给支持对应消息的施法者和追踪者。
 

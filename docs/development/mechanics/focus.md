@@ -31,6 +31,12 @@ TNT 与魔法弹射物共用 [ProjectileShotPayload](../../../src/main/java/scep
 - 每个整刻用 `FocusCharge` 推进本地预测。服务端传来的 `age` 从 0 开始，首个样本已经推进了 1 刻。样本能容纳当前内圈时，将它推算到本地对应的刻数，再逐步校正预测值，误差每 2 刻减半。转向后仍未容纳内圈的旧样本暂不参与校正。
 - 每帧按不足一刻的时间计算显示位置，平滑过渡后再确保外圈包含内圈。帧间收缩只用于显示，不能累积到下一整刻，否则慢速向外转动时，两次输入之间的渲染帧会让外圈过早收缩。
 
+## 杖头粒子
+
+[LaserRenderer](../../../src/main/java/sceptre/client/LaserRenderer.java) 为每次蓄力保留一个随机种子。[FocusParticles](../../../src/main/java/sceptre/client/FocusParticles.java) 按渲染帧计算粒子位置和透明度，复用原版粒子图集。外圈收缩时逐渐加入周期更短的粒子，扩圈时减弱，已有粒子的运动时间保持连续。起手和取消各用 3 游戏刻渐显或淡出。
+
+避雷针以装填模型中铜球中心为原点，沿相机方向留出绘制空间。中后段用折线连接电火花与针尖，收到服务端短光束时切换为向外迸发的火花。
+
 ## 第一人称景深
 
 [FocusBlurMixin](../../../src/main/java/sceptre/mixin/client/FocusBlurMixin.java) 在世界绘制完成、`GameRenderer.render3dHud` 开始时调用 [FocusBlur](../../../src/main/java/sceptre/client/FocusBlur.java)，只处理世界颜色。手持物和界面在之后绘制。未蓄力、第三人称和全景拍摄时跳过处理。
