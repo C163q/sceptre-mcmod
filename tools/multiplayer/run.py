@@ -16,7 +16,7 @@ import uuid
 import zipfile
 
 sys.dont_write_bytecode = True
-from latency import client_port
+from latency import JITTER, Network, client_port
 from scenarios import exercise
 from report import report
 
@@ -169,7 +169,10 @@ def main():
     parser.add_argument("--mod", type=Path, default=ROOT / "build/libs/sceptre-0.1.0.jar")
     parser.add_argument("--api", type=Path, help="Defaults to Fabric API from the profile's mods directory")
     parser.add_argument("--virtual", action="store_true", help="Launch each client on a private KWin virtual desktop")
-    parser.add_argument("--delay-ms", type=int, default=0, help="Added one-way latency for both clients")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--network", choices=[*JITTER, "stall"], help="Jitter or scenario-triggered pauses")
+    parser.add_argument("--seed", type=int, default=26, help="Seed for local network timing")
+    mode.add_argument("--delay-ms", type=int, default=0, help="Added one-way latency for both clients")
     args = parser.parse_args()
     if args.delay_ms < 0:
         parser.error("Delay must be nonnegative")
@@ -205,8 +208,9 @@ view-distance=5
 simulation-distance=5
 """)
     session = Session(run)
-    print(f"One-way test delay: {args.delay_ms} ms", flush=True)
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as runtime, client_port(port, args.delay_ms) as target:
+    network = Network(args.network, args.delay_ms, args.seed)
+    print(f"Network: {network.summary()}", flush=True)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as runtime, client_port(port, network) as target:
         try:
             session.processes["server"] = launch(server, [*JAVA, "-cp", server_cp,
                     "net.fabricmc.loader.impl.launch.knot.KnotServer", "nogui"])
@@ -216,9 +220,10 @@ simulation-distance=5
                 session.processes[role] = client(run / role, client_cp, profile.parents[2] / "assets",
                                                  index, target, Path(runtime), args.virtual)
                 session.action(role, "join")
-            exercise(session)
+            exercise(session, network)
         finally:
             session.close()
+            (run / "network.json").write_text(json.dumps(network.summary(), indent=2))
     report(run)
     (run / "passed").write_text("ok")
     print("PASS", flush=True)

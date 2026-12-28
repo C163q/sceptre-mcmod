@@ -64,7 +64,7 @@ def beam(row):
     return "beam" in row and row.get("fx") == "STARS" and row.get("hold") == 1
 
 
-def exercise(session):
+def exercise(session, network):
     both(session, "join", bool, 155)
     session.console("time set 2000", "fill -10 79 -10 10 79 24 smooth_stone",
                     "fill -10 80 19 10 88 19 gray_concrete",
@@ -77,6 +77,12 @@ def exercise(session):
     session.action("Caster", "use")
     both(session, "beam visible", beam)
     capture(session, "beam")
+    scene(session, "continuous")
+    for _ in range(2):
+        duration = network.stall("continuous")
+        time.sleep(duration / 1000 + 0.7)
+        both(session, "continued beam", beam)
+    scene(session, "obstruction")
     # A block across the eye-to-socket segment hides the tip from the viewer.
     # Also stop on a close target just beyond it, where both clients can see the dark socket.
     for z in (0, 1):
@@ -116,8 +122,15 @@ def exercise(session):
         equipment(session, block)
         scene(session, name, "burst")
         session.action("Caster", "use")
-        images(session, name)
+        if network.profile == "stall":
+            # Queue the final synchronization and entity spawn during the interruption.
+            threshold = 0.87 if name == "tnt" else 0.82
+            session.wait("near full charge", lambda: latest(session, "Caster").get("charge", 0) > threshold)
+            network.stall(name)
+        # End the input on the first successful cast even if its visual feedback is missing.
+        session.wait("cast confirmation " + name, lambda: latest(session, "Caster").get("cooldown"))
         session.action("Caster", "release")
+        images(session, name)
         idle(session)
         if name == "tnt":
             images(session, "tnt-flight")

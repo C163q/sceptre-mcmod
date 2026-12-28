@@ -1,4 +1,5 @@
 """Verify complete frame histories as well as individual screenshots."""
+from itertools import groupby
 import json
 from pathlib import Path
 import sys
@@ -19,8 +20,35 @@ def history(run, role):
         return [json.loads(line) for line in stream]
 
 
+def check_continuity(role, frames):
+    steady = [f for f in frames if f["scene"] == "continuous"]
+    require(steady and steady[-1]["ms"] - steady[0]["ms"] >= 1000, f"{role}: short observation")
+    gaps = sum("beam" not in f or f.get("hold") != 1 or f.get("fx") != "STARS" for f in steady)
+    require(not gaps, f"{role}: {gaps} interrupted beam frames out of {len(steady)}")
+    require(steady[-1]["beam"] > steady[0]["beam"], f"{role}: frozen beam")
+    for name in ("tnt", "strike"):
+        samples = [f for f in frames if f["scene"] == name]
+        effects = [f.get("fx") for f in samples]
+        charge = [f["charge"] for f in samples if f.get("fx") == "charge"]
+        require(all(a <= b + 1e-5 for a, b in zip(charge, charge[1:])),
+                f"{role}: {name} charge regressed with fixed aim")
+        phases = [fx for fx, _ in groupby(effects) if fx in ("charge", "burst")]
+        require(phases == ["charge", "burst"], f"{role}: {name} phases {phases}")
+        require(None not in effects[effects.index("charge"):effects.index("burst")],
+                f"{role}: {name} lost charge particles before launch")
+    return len(steady)
+
+
 def report(run):
     logs = {r: history(run, r) for r in ("Caster", "Viewer")}
+    timing = json.loads((run / "network.json").read_text())
+    counts = {role: check_continuity(role, frames) for role, frames in logs.items()}
+    if timing["profile"] == "stall":
+        require([event["scene"] for event in timing["stalls"]] == ["continuous", "continuous", "tnt", "strike"],
+                "Missing network stall")
+        for direction in ("up", "down"):
+            require(sum(s["held"] > 0 for s in timing["streams"] if s["direction"] == direction) >= 2,
+                    f"No queued traffic on both clients: {direction}")
     pictures = {}
     for role, frames in logs.items():
         pictures[role] = {Path(f["image"]).stem: f for f in frames if "image" in f}
@@ -61,6 +89,14 @@ h1{font-size:23px}h2{font-size:19px;margin-top:2em}figure{margin:0}figcaption,p{
 img{width:100%;border-radius:6px;margin-top:8px}a{color:#80d7e4}
 </style><h1>权杖 · 多人实机对照</h1>
 <p>按事件匹配两端画面。世界刻由客户端分别记录，光束使用刻来自服务端。点击截图查看原图。</p>"""]
+    mode = {"light": "轻度抖动", "heavy": "重度抖动", "stall": "短暂停顿",
+            "fixed": "固定延迟", "direct": "本机直连"}[timing["profile"]]
+    ranges = [s for s in timing["streams"] if s["chunks"]]
+    if timing["stalls"]:
+        mode += " · 停顿时长 " + "、".join(str(s["ms"]) for s in timing["stalls"]) + " 毫秒"
+    elif ranges:
+        mode += f" · 单向目标延迟 {min(s['min_ms'] for s in ranges)}～{max(s['max_ms'] for s in ranges)} 毫秒"
+    gallery.append(f"<p>{mode} · 施法者连续照射 {counts['Caster']} 帧，旁观者 {counts['Viewer']} 帧，均未中断。</p>")
     for name, title in LABELS.items():
         gallery.append(f'<a href="#{name}">{title}</a>　')
     for name, title in LABELS.items():
