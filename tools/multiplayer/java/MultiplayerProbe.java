@@ -31,6 +31,7 @@ import sceptre.SceptreMod;
 /** Test client only. Commands come from the private run directory, never from the network. */
 public final class MultiplayerProbe {
     public static LaserBeamPayload beam;
+    public static String launchSound;
     private static final Path INPUT = Path.of("input");
     private static final int PORT = Integer.getInteger("probe.port");
     private static String scene = "start";
@@ -99,6 +100,10 @@ public final class MultiplayerProbe {
         if (mc.level == null || mc.player == null || mc.gui.screen() != null) return;
         var row = new JsonObject();
         row.addProperty("scene", scene);
+        if (launchSound != null) {
+            row.addProperty("launchSound", launchSound);
+            launchSound = null;
+        }
         row.addProperty("tick", mc.level.getGameTime());
         row.addProperty("ms", System.currentTimeMillis());
         row.addProperty("frame", ++sequence);
@@ -136,7 +141,12 @@ public final class MultiplayerProbe {
         for (var entity : mc.level.entitiesForRendering()) {
             if (entity instanceof MagicProjectile || entity instanceof PrimedTnt || entity instanceof FallingBlockGroup) {
                 row.addProperty("entity", entity.getId());
-                row.addProperty("type", entity instanceof MagicProjectile ? "shot" : entity instanceof PrimedTnt ? "tnt" : "obsidian");
+                if (entity instanceof FallingBlockGroup group) {
+                    row.addProperty("type", group.getType() == SceptreMod.BEDROCK_GROUP ? "bedrock" : "obsidian");
+                    row.addProperty("cells", group.cells().size());
+                } else {
+                    row.addProperty("type", entity instanceof MagicProjectile ? "shot" : "tnt");
+                }
                 row.addProperty("z", entity.getZ());
                 if (entity instanceof MagicProjectile shot) row.addProperty("offset", shot.displayWeight(0));
             }
@@ -146,6 +156,7 @@ public final class MultiplayerProbe {
         boolean launched = capture != null && (capture.equals("now") || capture.equals(fx));
         double threshold = switch (scene) {
             case "obsidian" -> 6;
+            case "bedrock" -> 8;
             case "tnt" -> 2;
             default -> 0;
         };
@@ -162,7 +173,7 @@ public final class MultiplayerProbe {
                 }
             }));
             row.addProperty("image", path.toString());
-            flight = launched && (scene.equals("tnt") || scene.equals("shot") || scene.equals("obsidian"));
+            flight = launched && (scene.equals("tnt") || scene.equals("shot") || scene.equals("obsidian") || scene.equals("bedrock"));
             capture = null;
         }
         Files.writeString(Path.of("frames.jsonl"), row + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);

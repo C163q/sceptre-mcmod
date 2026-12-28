@@ -163,35 +163,52 @@ def exercise(session, network):
     # Hit the wall after falling far enough to snap to y=80, but before touching the floor.
     session.console("tp Caster 0.5 80 -0.5 0 0", "tp Viewer -8.5 80 8.5 -115 -6",
                     "fill -3 80 11 3 85 11 bedrock")
-    equipment(session, "obsidian", loaded=False)
-    session.action("Caster", "tap")
-    both(session, "load obsidian", lambda r: r.get("socket") and r["main"] == "minecraft:obsidian"
-         and r["off"] == "minecraft:air")
-    time.sleep(0.5)
-    session.console("attribute Caster minecraft:attack_damage get", "attribute Caster minecraft:attack_speed get")
-    scene(session, "obsidian-charge")
-    session.action("Caster", "use")
-    both(session, "charging obsidian", lambda r: r.get("charge", 0) > 0.55)
-    capture(session, "obsidian-charge")
-    session.action("Caster", "release")
-    idle(session)
-    scene(session, "obsidian", "burst")
-    session.action("Caster", "use")
-    if network.profile == "stall":
-        session.wait("obsidian near full charge", lambda: latest(session, "Caster").get("charge", 0) > 0.91)
-        network.stall("obsidian")
-    session.wait("obsidian cooldown", lambda: latest(session, "Caster").get("cooldown"))
-    session.action("Caster", "release")
-    images(session, "obsidian")
-    images(session, "obsidian-flight")
-    both(session, "settled", lambda r: "main" in r and "entity" not in r and "arm" not in r)
-    time.sleep(0.5)
-    capture(session, "landed")
+    cast_group(session, network, "obsidian", "landed")
     # Check every cell against a reference cube behind the wall.
     session.console("fill -1 80 15 1 82 17 obsidian",
                     "execute if blocks -1 80 8 1 82 10 -1 80 15 all run say cube-complete")
     session.wait("27 placed cells", lambda: "cube-complete" in server.read_text(errors="replace"))
+
+    both(session, "group cooldown expired", lambda r: not r.get("cooldown"), timeout=16)
+    # A longer arc keeps the group in flight across several client updates under jitter.
+    session.console("fill -3 80 8 3 85 17 air", "fill -3 80 18 3 85 18 bedrock",
+                    "tp Caster 0.5 80 -0.5 0 -10", "tp Viewer -9.5 80 12 -108 -8")
+    cast_group(session, network, "bedrock", "bedrock-landed")
+    # A core with six caps. Include all 44 empty cells in the comparison.
+    session.console("fill 4 100 13 6 102 15 bedrock",
+                    "fill 3 100 13 3 102 15 bedrock", "fill 7 100 13 7 102 15 bedrock",
+                    "fill 4 99 13 6 99 15 bedrock", "fill 4 103 13 6 103 15 bedrock",
+                    "fill 4 100 12 6 102 12 bedrock", "fill 4 100 16 6 102 16 bedrock",
+                    "execute if blocks -2 80 13 2 84 17 3 99 12 all run say bedrock-complete")
+    session.wait("81 placed cells and empty edges", lambda: "bedrock-complete" in server.read_text(errors="replace"))
     impact_checks(session, server)
+
+
+def cast_group(session, network, block, landed):
+    equipment(session, block, loaded=False)
+    session.action("Caster", "tap")
+    both(session, f"load {block}", lambda r: r.get("socket") and r["main"] == f"minecraft:{block}"
+         and r["off"] == "minecraft:air")
+    time.sleep(0.5)
+    session.console("attribute Caster minecraft:attack_damage get", "attribute Caster minecraft:attack_speed get")
+    scene(session, f"{block}-charge")
+    session.action("Caster", "use")
+    both(session, f"charging {block}", lambda r: r.get("charge", 0) > 0.55)
+    capture(session, f"{block}-charge")
+    session.action("Caster", "release")
+    idle(session)
+    scene(session, block, "burst")
+    session.action("Caster", "use")
+    if network.profile == "stall":
+        session.wait(f"{block} near full charge", lambda: latest(session, "Caster").get("charge", 0) > 0.91)
+        network.stall(block)
+    session.wait(f"{block} cooldown", lambda: latest(session, "Caster").get("cooldown"))
+    session.action("Caster", "release")
+    images(session, block)
+    images(session, f"{block}-flight")
+    both(session, "settled", lambda r: "main" in r and "entity" not in r and "arm" not in r)
+    time.sleep(0.5)
+    capture(session, landed)
 
 
 def impact_checks(session, server):
@@ -206,12 +223,35 @@ def impact_checks(session, server):
             start = x + offset
             session.console(f"fill {start} 99 6 {start+2} 99 8 {block}",
                             f"summon sceptre:obsidian_group {start+1}.5 100 7.5 {{Motion:[0d,-{speed}d,0d],NoGravity:1b}}")
+    # Travel through a gap along a missing edge. The villager is also inside the bounds but outside the shape.
+    session.console("setblock 0 120 5 bedrock", "setblock 4 124 2 stone",
+                    "summon villager 0.5 121 0.5 {NoGravity:1b,NoAI:1b,Tags:[edge_target]}",
+                    "summon sceptre:bedrock_group 2.5 120 2.5 {NoGravity:1b,Tags:[edge_group],Motion:[0d,0d,1.15d]}",
+                    "fill 7 119 1 9 119 3 stone",
+                    "summon sceptre:bedrock_group 8.5 120 2.5 {NoGravity:1b,Motion:[0d,-0.135d,0d]}",
+                    "fill 12 120 0 16 124 4 bedrock", "summon sceptre:bedrock_group 14.5 120 2.5",
+                    "summon villager 2.5 120 12.5 {NoGravity:1b,NoAI:1b,Tags:[core_target]}",
+                    "summon sceptre:bedrock_group 2.5 120 12.5 {NoGravity:1b,Motion:[0d,0d,0.2875d]}")
     session.console("summon villager 6.5 105 2.5 {NoAI:1b,NoGravity:1b,Tags:[impact_target]}",
                     "summon sceptre:obsidian_group 6.5 105 2.5 {Motion:[0d,0d,1.5d],NoGravity:1b}",
                     "setblock 14 99 2 bedrock", "setblock 2 106 2 bedrock", "setblock 2 107 2 chest",
                     "summon sceptre:obsidian_group 2.5 105 2.5", "tick step 1")
-    # A stepped tick may be scheduled after the console command batch.
-    time.sleep(0.5)
+    # A busy server can still be processing setup when the command pipe accepts more input.
+    def stepped():
+        if "impact-tick-complete" in server.read_text(errors="replace"):
+            return True
+        session.console("execute if entity @e[type=sceptre:obsidian_group,nbt={Age:1}] run say impact-tick-complete")
+        time.sleep(0.05)
+        return False
+
+    session.wait("first impact tick", stepped)
+    session.console("execute if block 4 124 2 stone if block 0 120 5 bedrock "
+                    "if entity @e[tag=edge_target,nbt={Health:20.0f}] "
+                    "if entity @e[tag=edge_group,x=2.5,y=120,z=3.65,distance=..0.001] run say clear-edge",
+                    "execute if block 8 119 2 stone if block 8 120 2 bedrock run say cap-contact",
+                    "execute if entity @e[tag=core_target,nbt={Health:10.0f}] run say core-damage",
+                    'execute if entity @e[type=item,nbt={Item:{id:"minecraft:bedrock",count:64}}] '
+                    'if entity @e[type=item,nbt={Item:{id:"minecraft:bedrock",count:17}}] run say split-drops')
     session.console("execute if entity @e[tag=impact_target,nbt={Health:4.0f}] run say launch-damage",
                     "execute if blocks 1 100 1 3 102 3 1 100 6 all if blocks 1 110 1 3 110 3 5 99 6 all run say moss-cost",
                     "execute if blocks 1 100 1 3 102 3 9 100 6 all if blocks 1 110 1 3 110 3 13 99 6 all run say slime-cost",
@@ -222,6 +262,7 @@ def impact_checks(session, server):
                     "setblock 2 101 2 bedrock", "setblock 2 102 2 chest",
                     "execute if blocks 1 100 1 3 102 3 1 105 1 all "
                     'if entity @e[type=item,nbt={Item:{id:"minecraft:obsidian",count:2}}] run say partial-placement')
-    for marker in ("launch-damage", "moss-cost", "slime-cost", "cost-equal", "pierced", "blocked-batch", "partial-placement"):
+    for marker in ("launch-damage", "moss-cost", "slime-cost", "cost-equal", "pierced", "blocked-batch",
+                   "partial-placement", "clear-edge", "cap-contact", "core-damage", "split-drops"):
         session.wait(marker, lambda: marker in server.read_text(errors="replace"))
     session.console("tick unfreeze")

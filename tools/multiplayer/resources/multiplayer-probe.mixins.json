@@ -2,6 +2,6 @@
   "required": true,
   "package": "multiplayer.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["Controls", "Frame", "Beam", "Pose"],
+  "client": ["Controls", "Frame", "Beam", "Pose", "GroupSound"],
   "injectors": { "defaultRequire": 1 }
 }
