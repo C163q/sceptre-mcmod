@@ -11,7 +11,7 @@
 
 [比较所有装填物的主手伤害、攻击速度和能力](blocks/README.md)，或按用途直接查阅。
 
-- **发射弹射物**　[石头](blocks/stone.md)、[原木类](blocks/logs.md)、[泥土类](blocks/dirt.md)
+- **发射弹射物**　[石头](blocks/stone.md)、[原木类](blocks/logs.md)、[木板类](blocks/planks.md)、[泥土类](blocks/dirt.md)
 - **治疗与恢复**　[草方块](blocks/grass-block.md)
 - **持续照射**　[信标](blocks/beacon.md)、[红石块](blocks/redstone-block.md)
 - **凝神蓄力**　[避雷针](blocks/lightning-rod.md)、[TNT](blocks/tnt.md)、[黑曜石](blocks/obsidian.md)、[基岩](blocks/bedrock.md)

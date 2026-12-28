@@ -59,6 +59,7 @@ public final class SceptreItem extends Item {
             ProjectileTraits.Trait.PROPULSION, -2, ProjectileTraits.Trait.POWER, 2, ProjectileTraits.Trait.PUNCH, 2)), 10);
     private static final Loadout LOG = new Loadout(combatAttributes(4, 1.2), new ProjectileTraits(Map.of(
             ProjectileTraits.Trait.PROPULSION, -1, ProjectileTraits.Trait.POWER, 1, ProjectileTraits.Trait.PUNCH, 1)), 10);
+    private static final Loadout PLANKS = new Loadout(combatAttributes(3, 1.4), ProjectileTraits.EMPTY, 10);
     private static final Loadout DIRT = new Loadout(combatAttributes(3, 0.8), new ProjectileTraits(Map.of(
             ProjectileTraits.Trait.PROPULSION, -6, ProjectileTraits.Trait.PRECISION, -20, ProjectileTraits.Trait.PUNCH, -4)),
             2, slowness(0), slowness(2));
@@ -87,6 +88,7 @@ public final class SceptreItem extends Item {
             var state = block.getBlock().defaultBlockState();
             if (state.is(BlockTags.LIGHTNING_RODS)) return LIGHTNING_ROD;
             if (state.is(BlockTags.LOGS)) return LOG;
+            if (state.is(BlockTags.PLANKS)) return PLANKS;
             if (state.is(BlockTags.DIRT)) return DIRT;
         }
         return null;
