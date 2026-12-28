@@ -4,6 +4,7 @@ import static sceptre.SceptreMod.SOCKET;
 
 import java.util.Map;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -12,6 +13,7 @@ import net.minecraft.stats.Stats;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -20,6 +22,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -60,6 +64,7 @@ public final class SceptreItem extends Item {
     private static final Loadout LOG = new Loadout(combatAttributes(4, 1.2), new ProjectileTraits(Map.of(
             ProjectileTraits.Trait.PROPULSION, -1, ProjectileTraits.Trait.POWER, 1, ProjectileTraits.Trait.PUNCH, 1)), 10);
     private static final Loadout PLANKS = new Loadout(combatAttributes(3, 1.4), ProjectileTraits.EMPTY, 10);
+    private static final Loadout CRAFTING_TABLE = new Loadout(combatAttributes(4, 1.0), ProjectileTraits.EMPTY, 0);
     private static final Loadout DIRT = new Loadout(combatAttributes(3, 0.8), new ProjectileTraits(Map.of(
             ProjectileTraits.Trait.PROPULSION, -6, ProjectileTraits.Trait.PRECISION, -20, ProjectileTraits.Trait.PUNCH, -4)),
             2, slowness(0), slowness(2));
@@ -81,6 +86,7 @@ public final class SceptreItem extends Item {
         if (item == Items.OBSIDIAN) return OBSIDIAN;
         if (item == Items.BEDROCK) return BEDROCK;
         if (item == Items.STONE) return STONE;
+        if (item == Items.CRAFTING_TABLE) return CRAFTING_TABLE;
         if (item == Items.GRASS_BLOCK) return GRASS;
         if (item == Items.BEACON) return BEACON;
         if (item == Items.REDSTONE_BLOCK) return REDSTONE;
@@ -199,6 +205,11 @@ public final class SceptreItem extends Item {
                 return InteractionResult.CONSUME;
             }
 
+            if (loadout == CRAFTING_TABLE) {
+                if (player instanceof ServerPlayer serverPlayer) openCraftingTable(serverPlayer, sceptre);
+                return InteractionResult.SUCCESS;
+            }
+
             if (loadout == GRASS) {
                 if (!level.isClientSide()) {
                     var dirt = new ItemStackTemplate(Items.DIRT, stored.components());
@@ -242,6 +253,23 @@ public final class SceptreItem extends Item {
             source.shrink(1);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    private static void openCraftingTable(ServerPlayer player, ItemStack sceptre) {
+        // CraftingMenu needs a real level access for recipe updates and returning unused inputs.
+        var access = ContainerLevelAccess.create(player.level(), player.blockPosition());
+        var provider = new SimpleMenuProvider((id, inventory, owner) -> new CraftingMenu(id, inventory, access) {
+            @Override
+            public boolean stillValid(Player user) {
+                // Vanilla hand swaps move the same stack. A second, identical sceptre cannot keep this menu open.
+                return user.isAlive() && (user.getMainHandItem() == sceptre || user.getOffhandItem() == sceptre)
+                        && equipped(sceptre) == CRAFTING_TABLE;
+            }
+        }, Component.translatable("container.crafting"));
+        if (player.openMenu(provider).isPresent()) {
+            player.awardStat(Stats.INTERACT_WITH_CRAFTING_TABLE);
+            player.awardStat(Stats.ITEM_USED.get(sceptre.getItem()));
+        }
     }
 
     public static boolean unloadIntoEmptyHand(ServerPlayer player) {

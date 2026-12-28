@@ -23,6 +23,8 @@
 
 发射时杖头会闪亮，装填方块周围会迸出少量碎屑，弹射物看起来从方块中飞出。瞄准方式和手投一样，仍按准星方向、散布和重力计算弹道。贴墙或目标很近时，可能只看到杖头闪光和命中效果。
 
+装入[工作台](../blocks/crafting-table.md)后，按使用键即可随身合成。合成时要把这根权杖留在手中。
+
 装入信标或红石块后，按住使用键持续照射[激光](../mechanics/laser.md)。装入[草方块](../blocks/grass-block.md)后，按使用键会把它变成泥土，同时为自己恢复生命。
 
 装入[避雷针](../blocks/lightning-rod.md)、[TNT](../blocks/tnt.md)、[黑曜石](../blocks/obsidian.md)或[基岩](../blocks/bedrock.md)后，按住使用键[凝神蓄力](../mechanics/focus.md)。蓄满后，避雷针会引雷，TNT会点燃并射出，黑曜石和基岩会以[组合方块](../mechanics/falling-groups.md)的形式飞出。
