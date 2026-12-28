@@ -14,7 +14,12 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.ItemStack;
@@ -29,6 +34,7 @@ public final class MultiplayerProbe {
     private static final int PORT = Integer.getInteger("probe.port");
     private static String scene = "start";
     private static String capture;
+    private static boolean flight;
     private static long sequence;
 
     public static void tick(Minecraft mc, Runnable use) throws Exception {
@@ -43,10 +49,12 @@ public final class MultiplayerProbe {
             } else if (action.equals("stop")) {
                 mc.stop();
             } else if (action.equals("leave")) {
-                mc.disconnect(new TitleScreen(), false);
+                mc.disconnectFromWorld(Component.literal("Reconnect test"));
+                mc.gui.setScreen(new TitleScreen());
             } else if (action.startsWith("scene ")) {
                 scene = action.substring(6);
                 capture = null;
+                flight = false;
             } else if (action.startsWith("capture ")) {
                 capture = action.substring(8);
             } else if (action.equals("use") || action.equals("tap")) {
@@ -54,6 +62,10 @@ public final class MultiplayerProbe {
                 use.run();
             } else if (action.equals("release")) {
                 mc.options.keyUse.setDown(false);
+            } else if (action.equals("unload")) {
+                mc.getConnection().send(new ServerboundPlayerActionPacket(
+                        ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND,
+                        BlockPos.ZERO, Direction.DOWN));
             } else if (action.startsWith("slot ")) {
                 mc.player.getInventory().setSelectedSlot(Integer.parseInt(action.substring(5)));
             } else {
@@ -97,7 +109,11 @@ public final class MultiplayerProbe {
             row.addProperty("main", item(caster.getMainHandItem()));
             row.addProperty("off", item(caster.getOffhandItem()));
             row.addProperty("using", caster.isUsingItem());
-            row.addProperty("cooldown", caster.getCooldowns().isOnCooldown(caster.getMainHandItem()));
+            row.addProperty("useItem", item(caster.getUseItem()));
+            row.addProperty("socket", caster.getMainHandItem().get(SceptreMod.SOCKET) != null);
+            if (caster == mc.player) {
+                row.addProperty("cooldown", caster.getCooldowns().isOnCooldown(caster.getMainHandItem()));
+            }
             if (pose != null) {
                 row.addProperty("arm", pose.arm().name());
                 row.addProperty("hold", pose.hold());
@@ -121,15 +137,26 @@ public final class MultiplayerProbe {
                 row.addProperty("entity", entity.getId());
                 row.addProperty("type", entity instanceof MagicProjectile ? "shot" : "tnt");
                 row.addProperty("z", entity.getZ());
+                if (entity instanceof MagicProjectile shot) row.addProperty("offset", shot.displayWeight(0));
             }
         }
-        if (capture != null && (capture.equals("now") || capture.equals(row.has("fx") ? row.get("fx").getAsString() : ""))) {
-            Path path = Path.of(scene + ".png");
-            Screenshot.takeScreenshot(renderer.mainRenderTarget(), image -> {
-                try (image) { image.writeToFile(path); }
-                catch (IOException e) { throw new java.io.UncheckedIOException(e); }
-            });
+        String fx = row.has("fx") ? row.get("fx").getAsString() : "";
+        // Capture launch and flight separately: local prediction can precede the entity spawn.
+        boolean launched = capture != null && (capture.equals("now") || capture.equals(fx));
+        boolean moving = flight && row.has("z") && row.get("z").getAsDouble() > (scene.equals("tnt") ? 2 : 0);
+        if (launched || moving) {
+            Path path = Path.of(scene + (moving ? "-flight.png" : ".png"));
+            Screenshot.takeScreenshot(renderer.mainRenderTarget(), image -> Util.ioPool().execute(() -> {
+                try (image) {
+                    Path temp = Path.of(path + ".part");
+                    image.writeToFile(temp);
+                    Files.move(temp, path);
+                } catch (IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            }));
             row.addProperty("image", path.toString());
+            flight = launched && (scene.equals("tnt") || scene.equals("shot"));
             capture = null;
         }
         Files.writeString(Path.of("frames.jsonl"), row + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);

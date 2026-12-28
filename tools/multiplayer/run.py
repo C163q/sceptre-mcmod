@@ -16,7 +16,9 @@ import uuid
 import zipfile
 
 sys.dont_write_bytecode = True
+from latency import client_port
 from scenarios import exercise
+from report import report
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -167,7 +169,10 @@ def main():
     parser.add_argument("--mod", type=Path, default=ROOT / "build/libs/sceptre-0.1.0.jar")
     parser.add_argument("--api", type=Path, help="Defaults to Fabric API from the profile's mods directory")
     parser.add_argument("--virtual", action="store_true", help="Launch each client on a private KWin virtual desktop")
+    parser.add_argument("--delay-ms", type=int, default=0, help="Added one-way latency for both clients")
     args = parser.parse_args()
+    if args.delay_ms < 0:
+        parser.error("Delay must be nonnegative")
     eula = WORK / "eula.txt"
     if not eula.exists() or eula.read_text().strip() != "eula=true":
         parser.error(f"Review https://aka.ms/MinecraftEULA and, if you agree, write eula=true in {eula}")
@@ -200,7 +205,8 @@ view-distance=5
 simulation-distance=5
 """)
     session = Session(run)
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as runtime:
+    print(f"One-way test delay: {args.delay_ms} ms", flush=True)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as runtime, client_port(port, args.delay_ms) as target:
         try:
             session.processes["server"] = launch(server, [*JAVA, "-cp", server_cp,
                     "net.fabricmc.loader.impl.launch.knot.KnotServer", "nogui"])
@@ -208,11 +214,12 @@ simulation-distance=5
             print("Server ready", flush=True)
             for role in ("Caster", "Viewer"):
                 session.processes[role] = client(run / role, client_cp, profile.parents[2] / "assets",
-                                                 index, port, Path(runtime), args.virtual)
+                                                 index, target, Path(runtime), args.virtual)
                 session.action(role, "join")
             exercise(session)
         finally:
             session.close()
+    report(run)
     (run / "passed").write_text("ok")
     print("PASS", flush=True)
 
