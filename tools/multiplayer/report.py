@@ -46,6 +46,20 @@ def report(run):
     if timing["profile"] == "stall":
         require([event["scene"] for event in timing["stalls"]] == ["continuous", "continuous", "tnt", "strike"],
                 "Missing network stall")
+        for event in timing["stalls"]:
+            # Both clients and the relay use the same host wall clock.
+            start = event["time"]
+            stop = start + event["ms"]
+            scene = event["scene"]
+            for role, frames in logs.items():
+                during = [f for f in frames if start <= f["ms"] < stop]
+                require(during and all(f["scene"] == scene for f in during),
+                        f"{role}: stall missed {scene}")
+                if scene != "continuous":
+                    require(all(f.get("fx") == "charge" for f in during),
+                            f"{role}: {scene} ended during stall")
+                    require(any(f["ms"] >= stop and f["scene"] == scene and f.get("fx") == "burst"
+                                for f in frames), f"{role}: {scene} missing burst after recovery")
         for direction in ("up", "down"):
             require(sum(s["held"] > 0 for s in timing["streams"] if s["direction"] == direction) >= 2,
                     f"No queued traffic on both clients: {direction}")
