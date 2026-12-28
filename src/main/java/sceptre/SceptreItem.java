@@ -219,9 +219,10 @@ public final class SceptreItem extends Item {
                 projectile.set(DataComponents.POTION_CONTENTS, loadout.projectileEffects());
                 projectile.set(DataComponents.POTION_DURATION_SCALE, 1.0F);
             }
-            var shot = MagicProjectileItem.launch(level, player, projectile);
+            var arm = hand.asArm(player.getMainArm());
+            var shot = MagicProjectileItem.launch(level, player, projectile, arm);
             if (shot != null && player instanceof ServerPlayer caster) {
-                ProjectileShotPayload.send(caster, hand.asArm(player.getMainArm()), shot.getId());
+                ProjectileShotPayload.send(caster, arm, shot.getId());
             }
             player.getCooldowns().addCooldown(sceptre, loadout.cooldownTicks());
             player.awardStat(Stats.ITEM_USED.get(this));

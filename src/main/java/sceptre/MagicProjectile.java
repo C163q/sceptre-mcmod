@@ -1,6 +1,7 @@
 package sceptre;
 
 import java.util.List;
+import java.util.function.BiConsumer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ItemParticleOption;
@@ -11,6 +12,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
@@ -28,6 +30,10 @@ import net.minecraft.world.phys.Vec3;
 public final class MagicProjectile extends ThrowableItemProjectile {
     private static final EntityDataAccessor<List<ParticleOptions>> POTION_TRAIL =
             SynchedEntityData.defineId(MagicProjectile.class, EntityDataSerializers.PARTICLES);
+    private static final EntityDataAccessor<Byte> LAUNCH_ARM =
+            SynchedEntityData.defineId(MagicProjectile.class, EntityDataSerializers.BYTE);
+    private static final byte NONE = 0, LEFT = 1, RIGHT = 2;
+    private BiConsumer<MagicProjectile, HumanoidArm> launchListener;
     private Vec3 displayOffset = Vec3.ZERO;
     private PotionContents potion = PotionContents.EMPTY;
     private float potionDurationScale = 1.0F;
@@ -37,8 +43,9 @@ public final class MagicProjectile extends ThrowableItemProjectile {
         super(type, level);
     }
 
-    MagicProjectile(ServerLevel level, LivingEntity owner, ItemStack stack) {
+    MagicProjectile(ServerLevel level, LivingEntity owner, ItemStack stack, HumanoidArm launchArm) {
         super(SceptreMod.MAGIC_PROJECTILE_TYPE, owner, level, MagicProjectileItem.appearanceOf(stack));
+        if (launchArm != null) entityData.set(LAUNCH_ARM, launchArm == HumanoidArm.LEFT ? LEFT : RIGHT);
         traits = stack.getOrDefault(SceptreMod.TRAITS, ProjectileTraits.EMPTY);
         potionDurationScale = stack.getOrDefault(DataComponents.POTION_DURATION_SCALE, 1.0F);
         setPotion(stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY));
@@ -55,6 +62,23 @@ public final class MagicProjectile extends ThrowableItemProjectile {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(POTION_TRAIL, List.of());
+        builder.define(LAUNCH_ARM, NONE);
+    }
+
+    // The client loads the entity before applying the rest of the same spawn bundle.
+    public void onSceptreLaunch(BiConsumer<MagicProjectile, HumanoidArm> listener) {
+        launchListener = listener;
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (key != LAUNCH_ARM || launchListener == null || tickCount != 0) return;
+        byte arm = entityData.get(LAUNCH_ARM);
+        if (arm == NONE) return;
+        var listener = launchListener;
+        launchListener = null;
+        listener.accept(this, arm == LEFT ? HumanoidArm.LEFT : HumanoidArm.RIGHT);
     }
 
     // Client only. Both the rendered item and its potion particles start at the same socket.
@@ -74,6 +98,8 @@ public final class MagicProjectile extends ThrowableItemProjectile {
 
     @Override
     public void tick() {
+        // Never replay the launch when a viewer starts tracking a projectile in flight.
+        if (tickCount == 1 && !level().isClientSide()) entityData.set(LAUNCH_ARM, NONE);
         super.tick();
         if (level().isClientSide()) {
             var offset = displayOffset(1);

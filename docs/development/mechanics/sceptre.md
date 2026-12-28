@@ -28,7 +28,7 @@
 
 弹射类权杖使用成功时返回 `CONSUME`，由[客户端使用处理](../../../src/main/java/sceptre/mixin/client/LaserUseStartMixin.java)跳过原版持物高度重置，立即触发本地动作。[ProjectileCasting](../../../src/main/java/sceptre/client/ProjectileCasting.java) 按渲染帧分别计算举杖进度和每发后坐，通过与激光共用的 [CastingPose](../../../src/main/java/sceptre/client/CastingPose.java) 调整持杖手。另一只手保留原版姿势。
 
-按住使用键时，本地在两发之间维持举杖。服务端用 [ProjectileShotPayload](../../../src/main/java/sceptre/ProjectileShotPayload.java) 通知施法者和追踪者本次发射的手臂与弹射物实体编号。旁观者根据每次发射和冷却估计持杖时间，本地收到通知时不重复播放后坐。动画不启动持续使用，也不驱动发射。
+按住使用键时，本地在两发之间维持举杖。服务端用 [ProjectileShotPayload](../../../src/main/java/sceptre/ProjectileShotPayload.java) 通知施法者和追踪者本次发射的手臂与弹射物实体编号。旁观者根据每次发射和冷却估计持杖时间，本地收到通知时不重复播放后坐。魔法弹射物的[杖头出弹](magic-projectile.md#杖头出弹)直接使用初始实体数据，独立于该通知。动画不启动持续使用，也不驱动发射。
 
 ### 杖头粒子
 

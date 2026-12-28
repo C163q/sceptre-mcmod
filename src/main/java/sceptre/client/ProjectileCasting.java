@@ -32,7 +32,6 @@ public final class ProjectileCasting {
             var local = context.player();
             reset(local.level());
             if (shot.casterId() == local.getId()) localProjectileId = shot.projectileId();
-            ProjectileRenderer.shot(world, shot);
             if (shot.casterId() != local.getId() && world.getEntity(shot.casterId()) instanceof Player player) {
                 fire(player, shot.arm());
             }
@@ -134,7 +133,7 @@ public final class ProjectileCasting {
 
     private static void extract(LevelExtractionContext context) {
         reset(context.level());
-        ProjectileRenderer.beginFrame(context.levelState().cameraRenderState.pos, world.getGameTime());
+        ProjectileRenderer.beginFrame(context.levelState().cameraRenderState.pos);
         if (motions.isEmpty()) return;
         var client = Minecraft.getInstance();
         var frame = context.levelState();

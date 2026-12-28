@@ -48,7 +48,7 @@ python3 tools/multiplayer/run.py "$HOME/.config/hmcl/.minecraft/versions/26.3-Sc
 
 ## 检查结果
 
-排查魔法弹射物出杖时，按 `entity` 编号对照两端记录。`offset` 是 [displayWeight(0)](../../src/main/java/sceptre/MagicProjectile.java) 返回的显示权重，取值 0～1。全程为 0 时，仅凭帧记录无法区分[出杖偏移的各个跳过条件](mechanics/magic-projectile.md#杖头出弹)。复测时分别记录实体加载、发射通知处理和偏移设置的时刻，尤其要核对处理通知时的实体年龄。帧记录中的 `tick` 是世界时间，不能直接当作实体年龄。
+排查魔法弹射物出杖时，按 `entity` 编号对照两端记录。`offset` 是 [displayWeight(0)](../../src/main/java/sceptre/MagicProjectile.java) 返回的显示权重，取值 0～1。全程为 0 时，仅凭帧记录无法区分[出杖偏移的各个跳过条件](mechanics/magic-projectile.md#杖头出弹)。复测时检查客户端处理完整个实体生成包组时的显示权重。空旷处的权杖发射此时应已设置偏移，无需等待单独的施法动作通知。帧记录中的 `tick` 是世界时间，不能直接当作实体年龄。
 
 持续照射期间，报告逐帧检查光束、举杖进度和星点，确认服务端使用刻仍在推进。蓄满测试时保持视角不动，检查蓄力进度没有回退，第一次进入冷却就松开使用键。两端都应从蓄力粒子连续切换到一次释放效果，不能漏播或重播。停顿配置还会核对两个客户端的上下行是否都暂存过数据，并按本机时间确认停顿覆盖预定场景、蓄满释放效果在恢复转发后出现。
 

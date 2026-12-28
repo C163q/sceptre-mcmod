@@ -13,7 +13,6 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -21,16 +20,13 @@ import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import sceptre.LaserAim;
 import sceptre.MagicProjectile;
-import sceptre.ProjectileShotPayload;
 
 final class ProjectileRenderer extends ThrownItemRenderer<MagicProjectile> {
     private record Hand(int player, HumanoidArm arm) {}
-    private record Launch(Vec3 muzzle, int owner, long tick) {}
     record Projection(Matrix4fc view, Matrix4fc clipToWorld, float slope, float aspect) {}
     static final RenderStateDataKey<Projection> PROJECTION = RenderStateDataKey.create();
 
     private static final Map<Hand, Vec3> sockets = new HashMap<>();
-    private static final Map<Integer, Launch> launches = new HashMap<>();
     private static Vec3 camera;
 
     ProjectileRenderer(EntityRendererProvider.Context context) {
@@ -38,25 +34,21 @@ final class ProjectileRenderer extends ThrownItemRenderer<MagicProjectile> {
     }
 
     static void register() {
-        // The spawn packet and shot notification may arrive in either order.
         ClientEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             if (entity instanceof MagicProjectile projectile) {
-                var launch = launches.remove(entity.getId());
-                if (launch != null) start(projectile, launch);
+                projectile.onSceptreLaunch(ProjectileRenderer::start);
             }
         });
     }
 
     static void reset() {
         sockets.clear();
-        launches.clear();
         camera = null;
     }
 
-    static void beginFrame(Vec3 position, long tick) {
+    static void beginFrame(Vec3 position) {
         camera = position;
         sockets.clear();
-        if (!launches.isEmpty()) launches.values().removeIf(launch -> tick - launch.tick() > 3);
     }
 
     // Keep the last displayed socket, including idle, partial raises and interrupted releases.
@@ -76,33 +68,28 @@ final class ProjectileRenderer extends ThrownItemRenderer<MagicProjectile> {
         if (point.isFinite()) sockets.put(new Hand(avatar.id, arm), camera.add(new Vec3(point)));
     }
 
-    static void shot(Level level, ProjectileShotPayload shot) {
-        var muzzle = sockets.get(new Hand(shot.casterId(), shot.arm()));
-        if (muzzle == null || !(level.getEntity(shot.casterId()) instanceof Player owner)) return;
+    private static void start(MagicProjectile projectile, HumanoidArm arm) {
+        if (!(projectile.getOwner() instanceof Player owner)) return;
+        var muzzle = sockets.get(new Hand(owner.getId(), arm));
+        if (muzzle == null) return;
         var eye = owner.getEyePosition();
         if (eye.distanceTo(muzzle) > 2 * owner.getScale() || blocked(owner, eye, muzzle)) return;
         // A ray through the center can miss a wall that overlaps the socket at a corner.
         double size = 6.0 / 16 * owner.getScale();
-        if (!level.noBlockCollision(owner, AABB.ofSize(muzzle, size, size, size))) return;
-        var launch = new Launch(muzzle, shot.casterId(), level.getGameTime());
-        if (level.getEntity(shot.projectileId()) instanceof MagicProjectile projectile) start(projectile, launch);
-        else launches.put(shot.projectileId(), launch);
+        if (!projectile.level().noBlockCollision(owner, AABB.ofSize(muzzle, size, size, size))) return;
+
+        var start = projectile.position();
+        var end = start.add(projectile.getDeltaMovement().scale(2));
+        // Leave vanilla rendering intact when a nearby hit or cover could contradict the visual path.
+        if (blocked(owner, start, end) || blocked(owner, start, muzzle) || blocked(owner, muzzle, end)
+                || ProjectileUtil.getEntityHitResult(projectile.level(), projectile, start, end,
+                    new AABB(start, end).inflate(1), entity -> entity != owner && entity.isPickable()) != null) return;
+        projectile.setDisplayOffset(muzzle.subtract(start));
     }
 
     private static boolean blocked(Player owner, Vec3 a, Vec3 b) {
         return owner.level().clip(new ClipContext(a, b, ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE, owner)).getType() == HitResult.Type.BLOCK;
-    }
-
-    private static void start(MagicProjectile projectile, Launch launch) {
-        if (projectile.tickCount > 1 || !(projectile.level().getEntity(launch.owner()) instanceof Player owner)) return;
-        var start = projectile.getPosition(0);
-        var end = start.add(projectile.getDeltaMovement().scale(2));
-        // Leave vanilla rendering intact when a nearby hit or cover could contradict the visual path.
-        if (blocked(owner, start, end) || blocked(owner, start, launch.muzzle()) || blocked(owner, launch.muzzle(), end)
-                || ProjectileUtil.getEntityHitResult(projectile.level(), projectile, start, end,
-                    new AABB(start, end).inflate(1), entity -> entity != owner && entity.isPickable()) != null) return;
-        projectile.setDisplayOffset(launch.muzzle().subtract(start));
     }
 
     @Override
