@@ -8,9 +8,10 @@ LABELS = {"beam": "信标照射", "blocked": "受阻停火", "offhand": "副手�
           "shot": "魔法弹射物出杖", "shot-flight": "魔法弹射物飞行", "charging": "TNT蓄力",
           "tnt": "TNT发射", "tnt-flight": "TNT飞行", "strike": "引雷", "tracking": "重新进入追踪范围",
           "rejoined": "断线重连", "switched": "切换物品",
-          "obsidian-charge": "黑曜石蓄力", "obsidian": "黑曜石发射", "obsidian-flight": "组合方块飞行",
+          "obsidian-charge": "黑曜石蓄力", "obsidian": "黑曜石发射",
+          "obsidian-recoil": "黑曜石后坐", "obsidian-flight": "黑曜石方块组飞行",
           "landed": "黑曜石落地", "bedrock-charge": "基岩蓄力", "bedrock": "基岩发射",
-          "bedrock-flight": "基岩方块组飞行", "bedrock-landed": "基岩落地"}
+          "bedrock-recoil": "基岩后坐", "bedrock-flight": "基岩方块组飞行", "bedrock-landed": "基岩落地"}
 
 
 def require(condition, message):
@@ -39,6 +40,20 @@ def check_continuity(role, frames):
         require(phases == ["charge", "burst"], f"{role}: {name} phases {phases}")
         require(None not in effects[effects.index("charge"):effects.index("burst")],
                 f"{role}: {name} lost charge particles before launch")
+    for block in ("obsidian", "bedrock"):
+        cancel = [f for f in frames if f["scene"] == block + "-charge"]
+        require(all(f.get("sway", 0) == 0 for f in cancel), f"{role}: {block} kicked on cancel")
+        samples = [f for f in frames if f["scene"] == block]
+        start = next(i for i, f in enumerate(samples) if f.get("fx") == "burst")
+        kick = [-f.get("sway", 0) for f in samples]
+        peak = kick.index(max(kick))
+        require(not any(kick[:start + 1]) and peak > start and kick[-1] == 0,
+                f"{role}: {block} recoil timing")
+        require(all(a <= b for a, b in zip(kick[:peak], kick[1:peak + 1]))
+                and all(a >= b for a, b in zip(kick[peak:], kick[peak + 1:])),
+                f"{role}: {block} repeated recoil")
+        require(samples[peak]["socketY"] > samples[start]["socketY"] + 0.05,
+                f"{role}: {block} did not lift the socket")
     return len(steady)
 
 
@@ -76,6 +91,11 @@ def report(run):
     for role, frames in logs.items():
         pictures[role] = {Path(f["image"]).stem: f for f in frames if "image" in f}
         pics = pictures[role]
+        # After a stall the flight screenshot can also be the closest frame to peak recoil.
+        for block, threshold in (("obsidian", -0.095), ("bedrock", -0.13)):
+            flight = pics.get(block + "-flight")
+            if flight and flight.get("sway", 0) < threshold:
+                pics.setdefault(block + "-recoil", flight)
         for name in LABELS:
             require(name in pics and (run / role / pics[name]["image"]).stat().st_size > 0, f"{role}: {name}")
         for name in ("beam", "offhand", "tracking", "rejoined"):
@@ -138,7 +158,7 @@ img{width:100%;border-radius:6px;margin-top:8px}a{color:#80d7e4}
             stamp = f"世界刻 {row['tick']}"
             if "beam" in row:
                 stamp += f" · 光束使用刻 {row['beam']}"
-            path = f"{role}/{name}.png"
+            path = f"{role}/{row['image']}"
             gallery.append(f'<figure><figcaption>{label} · {stamp}</figcaption>'
                            f'<a href="{path}"><img src="{path}" alt="{title} · {label}"></a></figure>')
         gallery.append("</section>")

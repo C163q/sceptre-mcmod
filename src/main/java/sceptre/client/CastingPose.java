@@ -30,7 +30,16 @@ public final class CastingPose {
     }
 
     record Casting(HumanoidArm arm, Vec3 socket, Vec3 ray, float age, float hold, float brightness,
-                   float sway, boolean projectile, Particles particles) {}
+                   float sway, boolean projectile, Particles particles) {
+        Casting withRecoil(float yaw, float pitch, float scale, float strength) {
+            if (strength == 0) return this;
+            var forward = Vec3.directionFromRotation(pitch, yaw);
+            var up = Vec3.directionFromRotation(pitch - 90, yaw);
+            var kicked = socket.add(forward.scale(-0.065 * scale * strength))
+                    .add(up.scale(0.055 * scale * strength));
+            return new Casting(arm, kicked, ray, age, hold, brightness, sway - 0.07F * strength, projectile, particles);
+        }
+    }
 
     private record ArmPose(Vector3f pivot, Quaternionf rotation) {}
     private record ThirdPersonPose(Matrix4fc item, ArmPose staffArm, ArmPose otherArm, float supportBlend) {}
@@ -97,7 +106,8 @@ public final class CastingPose {
                 arm, avatar.isCrouching, casting.age());
         var modelFromWorld = new Matrix4f(rootPose.last().pose()).invert();
         var swayAxis = vector(reference.rail()).normalize().negate();
-        if (casting.projectile() && arm == HumanoidArm.LEFT) swayAxis.negate();
+        // Mirror the upward kick for both one-handed shots and two-handed group launches.
+        if (arm == HumanoidArm.LEFT && casting.ray().lengthSqr() == 0) swayAxis.negate();
         var shaft = vector(reference.shaft()).rotateAxis(casting.sway(), swayAxis.x, swayAxis.y, swayAxis.z).normalize();
         var staff = LaserStaffPose.atSocket(vector(casting.socket()), shaft, vector(reference.rail()),
                 vector(casting.ray()), LaserAim.STAFF_SCALE * avatar.scale);

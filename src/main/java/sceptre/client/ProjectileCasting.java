@@ -121,13 +121,10 @@ public final class ProjectileCasting {
             float scale = player.getScale();
             float recoil = kick(lastFrame) * (cooldown < 4 ? 0.7F : 1);
             var reference = LaserAim.pose(yaw, pitch, scale, arm, player.isCrouching(), LaserAim.RAISE_TICKS);
-            var forward = Vec3.directionFromRotation(pitch, yaw);
-            var up = Vec3.directionFromRotation(pitch - 90, yaw);
-            var socket = eye.add(reference.socket()).add(forward.scale(-0.065 * scale * recoil))
-                    .add(up.scale(0.055 * scale * recoil));
-            return new CastingPose.Casting(arm, socket, Vec3.ZERO, LaserAim.RAISE_TICKS,
-                    ease(progress), lastFrame - fired < 1.5 ? 2 : 1, -0.07F * recoil, true,
-                    SocketParticles.shot((float) (lastFrame - fired), (long) fired + player.getId()));
+            return new CastingPose.Casting(arm, eye.add(reference.socket()), Vec3.ZERO, LaserAim.RAISE_TICKS,
+                    ease(progress), lastFrame - fired < 1.5 ? 2 : 1, 0, true,
+                    SocketParticles.shot((float) (lastFrame - fired), (long) fired + player.getId()))
+                    .withRecoil(yaw, pitch, scale, recoil);
         }
 
         private static float ease(float t) {

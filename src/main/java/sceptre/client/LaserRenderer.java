@@ -79,13 +79,35 @@ final class LaserRenderer {
             packetTick = tick;
         }
 
-        CastingPose.Particles particles(Player caster, double time, boolean held, FocusHud.Frame local) {
-            if (beam.focus().isEmpty()) return held ? SocketParticles.held(caster, beam, age(time)) : null;
-
+        private FocusCharge focus(Player caster) {
+            if (beam.focus().isEmpty()) return null;
             var stack = beam.arm() == caster.getMainArm() ? caster.getMainHandItem() : caster.getOffhandItem();
             var skill = SceptreItem.focusFor(stack);
             if (focusSkill == null) focusSkill = skill;
-            if (skill == null || skill != focusSkill) return null;
+            return skill == focusSkill ? skill : null;
+        }
+
+        private FocusCharge launchedGroup(Player caster) {
+            var skill = focus(caster);
+            if (skill != FocusCharge.OBSIDIAN && skill != FocusCharge.BEDROCK) return null;
+            return skill.complete(beam.focus().get()) ? skill : null;
+        }
+
+        float recoil(Player caster, double time) {
+            var skill = launchedGroup(caster);
+            if (skill == null) return 0;
+            float t = (float) (time - sampledAt);
+            boolean bedrock = skill == FocusCharge.BEDROCK;
+            float peak = bedrock ? 1.5F : 1.25F;
+            float kick = t < peak ? smoothstep(t / peak)
+                    : 1 - smoothstep(Mth.clamp((t - peak) / (bedrock ? 4 : 3), 0, 1));
+            return kick * (bedrock ? 2.25F : 1.65F);
+        }
+
+        CastingPose.Particles particles(Player caster, double time, boolean held, FocusHud.Frame local) {
+            if (beam.focus().isEmpty()) return held ? SocketParticles.held(caster, beam, age(time)) : null;
+            var skill = focus(caster);
+            if (skill == null) return null;
             var ring = beam.focus().get();
             if (held || Double.isNaN(focusRadius)) focusRadius = local == null ? ring.radius() : local.radius();
             // A predicted ring can close before the server decides whether the cast succeeds.
@@ -142,6 +164,8 @@ final class LaserRenderer {
         }
 
         HumanoidArm activeArm(Player caster, double time) {
+            // Keep the grip through the kick. Its return overlaps the normal lowering motion.
+            if (launchedGroup(caster) != null && (sampled != beam || time - sampledAt < 2)) return beam.arm();
             if (!beam.pulse()) return castingArm(caster);
             var stack = beam.arm() == caster.getMainArm() ? caster.getMainHandItem() : caster.getOffhandItem();
             // The server ends use immediately. Keep the pose for a full pulse from its first rendered frame.
@@ -242,7 +266,7 @@ final class LaserRenderer {
         double time = Math.max(lastFrame, (double) tick + partial);
         var channelForPlayer = local == null ? null : received.get(local.id);
         HumanoidArm active = localPlayer == null ? null : castingArm(localPlayer);
-        if (localPlayer != null && active == null && channelForPlayer != null && channelForPlayer.beam.pulse()) {
+        if (localPlayer != null && active == null && channelForPlayer != null) {
             active = channelForPlayer.activeArm(localPlayer, time);
         }
         firstPerson.update(active, (float) (time - lastFrame));
@@ -274,8 +298,10 @@ final class LaserRenderer {
             float sway = firing ? energySway(age, beam.color()) : 0;
             var focus = caster == localPlayer ? levelState.getData(FocusHud.FRAME) : null;
             var particles = channel.particles(caster, time, held, focus);
-            poses.put(caster.getId(), new CastingPose.Casting(beam.arm(),
-                    socket.subtract(camera.pos), ray, age, hold, Mth.lerp(hold, 1, channel.brightness(time)), sway, false, particles));
+            var pose = new CastingPose.Casting(beam.arm(), socket.subtract(camera.pos), ray, age, hold,
+                    Mth.lerp(hold, 1, channel.brightness(time)), sway, false, particles);
+            poses.put(caster.getId(), pose.withRecoil(caster.getViewYRot(partial), caster.getViewXRot(partial),
+                    caster.getScale(), channel.recoil(caster, time)));
             if (firing && (!inFirstPerson || local.id != caster.getId())) {
                 var drawn = clipBeam(caster, beam, line, channel.width(time));
                 if (drawn != null) meshes.add(drawn);
@@ -326,8 +352,9 @@ final class LaserRenderer {
         }
         var particles = sameArm && worldPose != null && (!channel.beam.firing() || ray.lengthSqr() > 0)
                 ? worldPose.particles() : null;
-        avatar.setData(CastingPose.FIRST_PERSON_CASTING,
-                new CastingPose.Casting(arm, reference.socket(), ray, age, hold, brightness, sway, false, particles));
+        var pose = new CastingPose.Casting(arm, reference.socket(), ray, age, hold, brightness, sway, false, particles);
+        float recoil = sameArm && worldPose != null ? channel.recoil(player, time) : 0;
+        avatar.setData(CastingPose.FIRST_PERSON_CASTING, pose.withRecoil(camera.yRot, camera.xRot, player.getScale(), recoil));
     }
 
     private static HumanoidArm castingArm(Player caster) {

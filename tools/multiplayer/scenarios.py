@@ -160,19 +160,17 @@ def exercise(session, network):
     idle(session)
     capture(session, "switched")
 
-    # Hit the wall after falling far enough to snap to y=80, but before touching the floor.
-    session.console("tp Caster 0.5 80 -0.5 0 0", "tp Viewer -8.5 80 8.5 -115 -6",
-                    "fill -3 80 11 3 85 11 bedrock")
+    # Keep both groups airborne across several client updates under jitter.
+    # Each arc hits the wall just above the floor and snaps to y=80.
+    session.console("tp Caster 0.5 80 -0.5 0 -6", "fill -3 80 18 3 85 18 bedrock")
     cast_group(session, network, "obsidian", "landed")
-    # Check every cell against a reference cube behind the wall.
-    session.console("fill -1 80 15 1 82 17 obsidian",
-                    "execute if blocks -1 80 8 1 82 10 -1 80 15 all run say cube-complete")
+    # Check every cell against a reference cube above the stage.
+    session.console("fill -1 100 15 1 102 17 obsidian",
+                    "execute if blocks -1 80 15 1 82 17 -1 100 15 all run say cube-complete")
     session.wait("27 placed cells", lambda: "cube-complete" in server.read_text(errors="replace"))
 
     both(session, "group cooldown expired", lambda r: not r.get("cooldown"), timeout=16)
-    # A longer arc keeps the group in flight across several client updates under jitter.
-    session.console("fill -3 80 8 3 85 17 air", "fill -3 80 18 3 85 18 bedrock",
-                    "tp Caster 0.5 80 -0.5 0 -10", "tp Viewer -9.5 80 12 -108 -8")
+    session.console("fill -1 80 15 1 82 17 air", "tp Caster 0.5 80 -0.5 0 -10")
     cast_group(session, network, "bedrock", "bedrock-landed")
     # A core with six caps. Include all 44 empty cells in the comparison.
     session.console("fill 4 100 13 6 102 15 bedrock",
@@ -191,6 +189,8 @@ def cast_group(session, network, block, landed):
          and r["off"] == "minecraft:air")
     time.sleep(0.5)
     session.console("attribute Caster minecraft:attack_damage get", "attribute Caster minecraft:attack_speed get")
+    # View the staff from the side so the departing group cannot hide the kick.
+    session.console("tp Viewer -4.5 80 0 -68 -4")
     scene(session, f"{block}-charge")
     session.action("Caster", "use")
     both(session, f"charging {block}", lambda r: r.get("charge", 0) > 0.55)
@@ -207,6 +207,7 @@ def cast_group(session, network, block, landed):
     images(session, block)
     images(session, f"{block}-flight")
     both(session, "settled", lambda r: "main" in r and "entity" not in r and "arm" not in r)
+    session.console("tp Viewer -9.5 80 12 -108 -8")
     time.sleep(0.5)
     capture(session, landed)
 

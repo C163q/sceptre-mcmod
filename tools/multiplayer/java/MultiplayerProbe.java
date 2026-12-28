@@ -37,6 +37,7 @@ public final class MultiplayerProbe {
     private static String scene = "start";
     private static String capture;
     private static boolean flight;
+    private static boolean recoilPending;
     private static long sequence;
 
     public static void tick(Minecraft mc, Runnable use) throws Exception {
@@ -57,6 +58,7 @@ public final class MultiplayerProbe {
                 scene = action.substring(6);
                 capture = null;
                 flight = false;
+                recoilPending = false;
             } else if (action.startsWith("capture ")) {
                 capture = action.substring(8);
             } else if (action.equals("use") || action.equals("tap")) {
@@ -125,6 +127,7 @@ public final class MultiplayerProbe {
                 row.addProperty("hold", pose.hold());
                 row.addProperty("light", pose.brightness());
                 row.addProperty("sway", pose.sway());
+                row.addProperty("socketY", pose.socket().y);
                 if (pose.particles() instanceof SocketParticles effect) row.addProperty("fx", effect.kind().name());
                 if (pose.particles() instanceof FocusParticles effect) {
                     row.addProperty("fx", effect.burst() >= 0 ? "burst" : "charge");
@@ -161,8 +164,10 @@ public final class MultiplayerProbe {
             default -> 0;
         };
         boolean moving = flight && row.has("z") && row.get("z").getAsDouble() > threshold;
-        if (launched || moving) {
-            Path path = Path.of(scene + (moving ? "-flight.png" : ".png"));
+        boolean recoil = recoilPending && !moving && pose != null
+                && pose.sway() < (scene.equals("bedrock") ? -0.13F : -0.095F);
+        if (launched || moving || recoil) {
+            Path path = Path.of(scene + (moving ? "-flight.png" : recoil ? "-recoil.png" : ".png"));
             Screenshot.takeScreenshot(renderer.mainRenderTarget(), image -> Util.ioPool().execute(() -> {
                 try (image) {
                     Path temp = Path.of(path + ".part");
@@ -173,8 +178,13 @@ public final class MultiplayerProbe {
                 }
             }));
             row.addProperty("image", path.toString());
-            flight = launched && (scene.equals("tnt") || scene.equals("shot") || scene.equals("obsidian") || scene.equals("bedrock"));
-            capture = null;
+            if (launched) {
+                recoilPending = scene.equals("obsidian") || scene.equals("bedrock");
+                flight = recoilPending || scene.equals("tnt") || scene.equals("shot");
+                capture = null;
+            }
+            if (moving) flight = false;
+            if (recoil) recoilPending = false;
         }
         Files.writeString(Path.of("frames.jsonl"), row + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
     }

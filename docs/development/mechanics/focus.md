@@ -26,6 +26,12 @@
 
 组合方块、TNT 与魔法弹射物共用 [ProjectileShotPayload](../../../src/main/java/sceptre/ProjectileShotPayload.java) 标记发射者和实体编号。[LaunchedTntMixin](../../../src/main/java/sceptre/mixin/client/LaunchedTntMixin.java) 只在发射者第一人称下将刚射出的 TNT 从原尺寸的 25% 放大到正常大小，过渡持续 3 游戏刻。[GroupRenderer](../../../src/main/java/sceptre/client/GroupRenderer.java) 在施法者第一人称下把方块组从原尺寸的 18% 放大到正常大小。黑曜石用 4 刻，基岩用 6 刻。基岩的缩放中心放在底面上方 1.5 格，出手时能看清顶部。这些显示变换都不改变实际位置和碰撞箱。
 
+## 组合方块的后坐
+
+[LaserRenderer](../../../src/main/java/sceptre/client/LaserRenderer.java) 收到黑曜石或基岩成功发射的最终外圈样本后，从首次绘制该样本的帧开始计时。前 2 游戏刻保持举杖，杖头快速后退并上扬，回稳时衔接原有的收杖动作。基岩的幅度较大，回稳稍慢。预测蓄满、提前松手和仅收到实体生成消息都不会触发后坐。
+
+[施法姿势](../../../src/main/java/sceptre/client/CastingPose.java)的 `withRecoil` 由组合方块和魔法弹射物共用。第一人称按相机方向偏移，第三人称按施法者视线偏移，托杖手跟随杖柄。只修改渲染姿势，实际发射位置和方向仍由服务端决定。
+
 ## 外圈显示
 
 [FocusHud](../../../src/main/java/sceptre/client/FocusHud.java) 在世界渲染数据提取结束时计算外圈圆心、半径和相机实际视野角对应的焦距，存入当前帧的 `LevelRenderState`。绘制原版准星前读取该帧数据画出两圈。客户端用本次举杖的使用时长和当前视线预测外圈，停下转向后就能显示收缩。蓄满、发射和冷却仍由服务端判定。
