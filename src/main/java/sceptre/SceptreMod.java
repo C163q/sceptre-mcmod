@@ -36,6 +36,16 @@ public final class SceptreMod implements ModInitializer {
             BuiltInRegistries.ENTITY_TYPE, PROJECTILE_KEY, EntityType.Builder.<MagicProjectile>of(MagicProjectile::new, MobCategory.MISC)
                     .noLootTable().sized(0.25F, 0.25F).clientTrackingRange(4).updateInterval(10).build(PROJECTILE_KEY));
 
+    public static final EntityType<FallingBlockGroup> OBSIDIAN_GROUP = registerGroup("obsidian_group", FallingBlockGroup.OBSIDIAN);
+
+    private static EntityType<FallingBlockGroup> registerGroup(String name, FallingBlockGroup.Profile profile) {
+        var key = ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("sceptre", name));
+        var type = EntityType.Builder.<FallingBlockGroup>of(
+                (entityType, level) -> new FallingBlockGroup(entityType, level, profile), MobCategory.MISC)
+                .noLootTable().sized(profile.side(), profile.side()).clientTrackingRange(8).updateInterval(1).build(key);
+        return Registry.register(BuiltInRegistries.ENTITY_TYPE, key, type);
+    }
+
     private static DataComponentType<ItemStackTemplate> registerItemReference(String path, String tooltipKey) {
         var type = DataComponentType.<ItemStackTemplate>builder()
                 .persistent(ItemStackTemplate.CODEC)

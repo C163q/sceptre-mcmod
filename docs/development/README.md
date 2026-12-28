@@ -14,6 +14,7 @@
 | 添加弹射物特性、修改轨迹、击退或药效 | [魔法弹射物](mechanics/magic-projectile.md) |
 | 修改激光命中、同步、渲染或施法动作 | [激光判定与显示](mechanics/laser.md) |
 | 修改瞄准余量和蓄力速度 | [凝神蓄力](mechanics/focus.md) |
+| 修改组合方块的碰撞、破坏和落地 | [组合下落方块](mechanics/falling-groups.md) |
 | 修改光束供电、邻居更新或信号撤销 | [红石激光供电](mechanics/redstone.md) |
 | 编写游戏内名称、物品提示或交互反馈 | [玩家可见文本](user-facing-text.md) |
 | 编写、移动或归档文档 | [文档规范](documentation.md) |
