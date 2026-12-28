@@ -10,7 +10,7 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
 
 final class ObsidianLaunch {
-    private static final double SPEED = 2;
+    private static final double SPEED = 1.5;
 
     private ObsidianLaunch() {}
 

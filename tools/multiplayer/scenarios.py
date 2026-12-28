@@ -160,8 +160,9 @@ def exercise(session, network):
     idle(session)
     capture(session, "switched")
 
-    session.console("tp Caster 0.5 80 -0.5 0 0", "tp Viewer -8.5 80 11.5 -115 -6",
-                    "fill -3 80 14 3 85 14 bedrock")
+    # Hit the wall after falling far enough to snap to y=80, but before touching the floor.
+    session.console("tp Caster 0.5 80 -0.5 0 0", "tp Viewer -8.5 80 8.5 -115 -6",
+                    "fill -3 80 11 3 85 11 bedrock")
     equipment(session, "obsidian", loaded=False)
     session.action("Caster", "tap")
     both(session, "load obsidian", lambda r: r.get("socket") and r["main"] == "minecraft:obsidian"
@@ -188,7 +189,7 @@ def exercise(session, network):
     capture(session, "landed")
     # Check every cell against a reference cube behind the wall.
     session.console("fill -1 80 15 1 82 17 obsidian",
-                    "execute if blocks -1 80 11 1 82 13 -1 80 15 all run say cube-complete")
+                    "execute if blocks -1 80 8 1 82 10 -1 80 15 all run say cube-complete")
     session.wait("27 placed cells", lambda: "cube-complete" in server.read_text(errors="replace"))
     impact_checks(session, server)
 
