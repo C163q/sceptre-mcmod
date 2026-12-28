@@ -49,6 +49,10 @@ public final class FallingBlockGroup extends Entity {
         owner = EntityReference.of(player);
     }
 
+    double launchSpeed() {
+        return profile.launchSpeed();
+    }
+
     public BlockState block() {
         return profile.state();
     }

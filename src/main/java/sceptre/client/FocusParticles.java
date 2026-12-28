@@ -48,7 +48,7 @@ record FocusParticles(FocusCharge skill, float age, float charge, float opacity,
         var camera = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
         var atlas = client.getAtlasManager().getAtlasOrThrow(AtlasIds.PARTICLES);
         boolean tnt = skill == FocusCharge.TNT;
-        boolean obsidian = skill == FocusCharge.OBSIDIAN;
+        boolean group = skill == FocusCharge.OBSIDIAN || skill == FocusCharge.BEDROCK;
         var spark = atlas.getSprite(tnt ? FLAME : SPARK);
         var smoke = atlas.getSprite(SMOKE);
         int count = density == ParticleStatus.DECREASED ? 4 : 8;
@@ -57,7 +57,7 @@ record FocusParticles(FocusCharge skill, float age, float charge, float opacity,
         pose.setIdentity();
         pose.mulPose(model);
         var inverse = model.getUnnormalizedRotation(new Quaternionf()).conjugate();
-        var tip = new Vector3f(0.5F, LaserAim.SOCKET_Y + (obsidian ? 0 : tnt ? HALF_BLOCK : TIP), 0.5F);
+        var tip = new Vector3f(0.5F, LaserAim.SOCKET_Y + (group ? 0 : tnt ? HALF_BLOCK : TIP), 0.5F);
         // Move along the sight line so the extra depth clearance doesn't displace the projected tip.
         var eye = model.transformPosition(tip, new Vector3f()).negate().normalize().rotate(inverse);
         if (tnt) {
@@ -68,29 +68,34 @@ record FocusParticles(FocusCharge skill, float age, float charge, float opacity,
             var vertical = inverse.transform(new Vector3f(0, 1, 0));
             tip.add(eye.x * rim, 0, eye.z * rim + 0.085F * vertical.z * (1 - underside));
         }
-        tip.fma(obsidian ? 0.30F : 0.105F, eye);
+        tip.fma(group ? 0.30F : 0.105F, eye);
         pose.translate(tip.x, tip.y, tip.z);
         pose.rotate(inverse.mul(camera.orientation));
         var up = camera.orientation.transformInverse(new Vector3f(0, 1, 0));
         collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(spark.atlasLocation(), true), (origin, vertices) -> {
             var out = new Sprites(origin, vertices);
             if (tnt) fuse(out, spark, smoke, up, count);
-            else if (obsidian) obsidian(out, spark, smoke, count);
+            else if (group) orbit(out, spark, smoke, count);
             else lightning(out, spark, smoke, count);
         });
         pose.popPose();
     }
 
-    private void obsidian(Sprites out, TextureAtlasSprite spark, TextureAtlasSprite solid, int count) {
+    private void orbit(Sprites out, TextureAtlasSprite spark, TextureAtlasSprite solid, int count) {
+        boolean bedrock = skill == FocusCharge.BEDROCK;
+        int halo = bedrock ? 0xFF729CBB : 0xFFA44FFF;
+        int core = bedrock ? 0xFFF0FCFF : 0xFFE5C6FF;
         float t = Math.max(0, burst / 3);
         float light = opacity * (1 - t * t);
         for (int i = 0; i < count; i++) {
             double angle = Math.TAU * i / count + age * 0.15 + (seed & 255);
             float radius = 0.38F - 0.12F * charge + 0.46F * t * (2 - t);
+            // Trace the square rim of the bedrock socket.
+            if (bedrock) radius /= Math.max(Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle)));
             float x = (float) Math.cos(angle) * radius, y = (float) Math.sin(angle) * radius;
             float size = (0.04F + 0.035F * charge) * (1 - t * 0.5F);
-            out.draw(spark, x, y, 0, size * 2, ARGB.color(light * (0.45F + 0.45F * charge), 0xFFA44FFF));
-            out.draw(solid, x, y, 0.01F, size, ARGB.color(light, 0xFFE5C6FF));
+            out.draw(spark, x, y, 0, size * 2, ARGB.color(light * (0.45F + 0.45F * charge), halo));
+            out.draw(solid, x, y, 0.01F, size, ARGB.color(light, core));
         }
     }
 

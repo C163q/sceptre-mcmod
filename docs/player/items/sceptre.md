@@ -25,7 +25,7 @@
 
 装入信标或红石块后，按住使用键持续照射[激光](../mechanics/laser.md)。装入[草方块](../blocks/grass-block.md)后，按使用键会把它变成泥土，同时为自己恢复生命。
 
-装入[避雷针](../blocks/lightning-rod.md)、[TNT](../blocks/tnt.md)或[黑曜石](../blocks/obsidian.md)后，按住使用键[凝神蓄力](../mechanics/focus.md)。蓄满后，避雷针会引雷，TNT会点燃并射出，黑曜石会组成3×3×3的方块组飞出。
+装入[避雷针](../blocks/lightning-rod.md)、[TNT](../blocks/tnt.md)、[黑曜石](../blocks/obsidian.md)或[基岩](../blocks/bedrock.md)后，按住使用键[凝神蓄力](../mechanics/focus.md)。蓄满后，避雷针会引雷，TNT会点燃并射出，黑曜石和基岩会以[组合方块](../mechanics/falling-groups.md)的形式飞出。
 
 将游戏的粒子效果设为“少量”可以减少杖头粒子，设为“最少”可以隐藏它们。
 

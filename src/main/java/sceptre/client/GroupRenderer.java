@@ -41,9 +41,10 @@ final class GroupRenderer extends EntityRenderer<FallingBlockGroup, GroupRendere
         super.extractRenderState(group, state, partialTick);
         state.side = group.side();
         state.cells = group.cells();
-        // Growing around the center keeps the nearby rear face out of the caster's camera.
+        // Give taller groups more time to clear the camera before reaching full size.
+        int growTicks = state.side + 1;
         state.launchScale = ProjectileCasting.isLocalProjectile(group.getId())
-                ? 0.18F + 0.82F * Math.clamp((group.tickCount - 1 + partialTick) / 4, 0, 1) : 1;
+                ? 0.18F + 0.82F * Math.clamp((group.tickCount - 1 + partialTick) / growTicks, 0, 1) : 1;
         resolver.update(state.model, group.block(), CONTEXT);
     }
 
@@ -53,7 +54,8 @@ final class GroupRenderer extends EntityRenderer<FallingBlockGroup, GroupRendere
         pose.pushPose();
         if (camera.isFirstPerson && state.launchScale < 1) {
             float scale = state.launchScale;
-            pose.translate(0, n * 0.5F * (1 - scale), 0);
+            // Keep the initial pivot near eye height even when the group extends above the screen.
+            pose.translate(0, Math.min(n * 0.5F, 1.5F) * (1 - scale), 0);
             pose.scale(scale, scale, scale);
         }
         for (var cell : state.cells) {

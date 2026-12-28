@@ -11,43 +11,10 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 
 enum FocusedCast {
-    LIGHTNING(FocusCharge.LIGHTNING, 60) {
-        @Override
-        boolean ready(Player caster, HumanoidArm arm) {
-            return SceptreLaser.canStrike(caster, arm);
-        }
-
-        @Override
-        boolean fire(ServerLevel level, ServerPlayer caster, HumanoidArm arm, int age, FocusCharge.Ring ring) {
-            return SceptreLaser.strike(level, caster, arm, age, ring);
-        }
-    },
-    OBSIDIAN(FocusCharge.OBSIDIAN, 240) {
-        @Override
-        boolean ready(Player caster, HumanoidArm arm) {
-            return caster.mayBuild();
-        }
-
-        @Override
-        boolean fire(ServerLevel level, ServerPlayer caster, HumanoidArm arm, int age, FocusCharge.Ring ring) {
-            if (!ready(caster, arm) || !ObsidianLaunch.fire(level, caster, arm)) return false;
-            syncPose(caster, arm, age, ring);
-            return true;
-        }
-    },
-    TNT(FocusCharge.TNT, 30) {
-        @Override
-        boolean ready(Player caster, HumanoidArm arm) {
-            return TntLaunch.hasRoom(caster, arm);
-        }
-
-        @Override
-        boolean fire(ServerLevel level, ServerPlayer caster, HumanoidArm arm, int age, FocusCharge.Ring ring) {
-            if (!TntLaunch.fire(level, caster, arm)) return false;
-            syncPose(caster, arm, age, ring);
-            return true;
-        }
-    };
+    LIGHTNING(FocusCharge.LIGHTNING, 60),
+    OBSIDIAN(FocusCharge.OBSIDIAN, 240),
+    BEDROCK(FocusCharge.BEDROCK, 320),
+    TNT(FocusCharge.TNT, 30);
 
     private static final AttachmentType<FocusCharge.Ring> FOCUS =
             AttachmentRegistry.create(Identifier.fromNamespaceAndPath("sceptre", "focus"));
@@ -60,9 +27,24 @@ enum FocusedCast {
         this.cooldown = cooldown;
     }
 
-    abstract boolean ready(Player caster, HumanoidArm arm);
+    private boolean ready(Player caster, HumanoidArm arm) {
+        return switch (this) {
+            case LIGHTNING -> SceptreLaser.canStrike(caster, arm);
+            case TNT -> TntLaunch.hasRoom(caster, arm);
+            case OBSIDIAN, BEDROCK -> caster.mayBuild();
+        };
+    }
 
-    abstract boolean fire(ServerLevel level, ServerPlayer caster, HumanoidArm arm, int age, FocusCharge.Ring ring);
+    private boolean fire(ServerLevel level, ServerPlayer caster, HumanoidArm arm, int age, FocusCharge.Ring ring) {
+        boolean launched = switch (this) {
+            case OBSIDIAN -> GroupLaunch.fire(level, caster, arm, SceptreMod.OBSIDIAN_GROUP);
+            case BEDROCK -> GroupLaunch.fire(level, caster, arm, SceptreMod.BEDROCK_GROUP);
+            case TNT -> TntLaunch.fire(level, caster, arm);
+            case LIGHTNING -> SceptreLaser.strike(level, caster, arm, age, ring);
+        };
+        if (launched && this != LIGHTNING) syncPose(caster, arm, age, ring);
+        return launched;
+    }
 
     boolean begin(Player caster, InteractionHand hand) {
         if (!ready(caster, hand.asArm(caster.getMainArm()))) return false;
