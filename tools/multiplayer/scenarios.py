@@ -197,20 +197,31 @@ def exercise(session, network):
 def impact_checks(session, server):
     # Run above the camera stage. Keep both the reference and test cells in loaded chunks.
     session.console("tick freeze", "fill 1 99 1 3 99 3 stone", "fill 1 100 1 3 102 3 obsidian")
-    for x, speed in ((5, 1.26), (9, 1.27), (13, 3.0)):
+    for x, speed in ((5, 0.675), (9, 0.676), (13, 3.0)):
         session.console(f"fill {x} 99 1 {x+2} 99 3 stone",
                         f"summon sceptre:obsidian_group {x+1}.5 100 2.5 {{Motion:[0d,-{speed}d,0d],NoGravity:1b}}")
-    session.console("setblock 14 99 2 bedrock", "setblock 2 106 2 bedrock", "setblock 2 107 2 chest",
+    # Check both sides of the speed threshold for soft and zero-hardness floors.
+    for x, block, cost in ((1, "moss_block", 0.045), (9, "slime_block", 0.0225)):
+        for offset, speed in ((0, cost), (4, cost + 0.001)):
+            start = x + offset
+            session.console(f"fill {start} 99 6 {start+2} 99 8 {block}",
+                            f"summon sceptre:obsidian_group {start+1}.5 100 7.5 {{Motion:[0d,-{speed}d,0d],NoGravity:1b}}")
+    session.console("summon villager 6.5 105 2.5 {NoAI:1b,NoGravity:1b,Tags:[impact_target]}",
+                    "summon sceptre:obsidian_group 6.5 105 2.5 {Motion:[0d,0d,1.5d],NoGravity:1b}",
+                    "setblock 14 99 2 bedrock", "setblock 2 106 2 bedrock", "setblock 2 107 2 chest",
                     "summon sceptre:obsidian_group 2.5 105 2.5", "tick step 1")
     # A stepped tick may be scheduled after the console command batch.
     time.sleep(0.5)
-    session.console("execute if blocks 1 99 1 3 102 3 5 99 1 all run say cost-equal",
-                    "execute if blocks 1 110 1 3 110 3 9 99 1 all if entity @e[type=sceptre:obsidian_group] run say pierced",
+    session.console("execute if entity @e[tag=impact_target,nbt={Health:4.0f}] run say launch-damage",
+                    "execute if blocks 1 100 1 3 102 3 1 100 6 all if blocks 1 110 1 3 110 3 5 99 6 all run say moss-cost",
+                    "execute if blocks 1 100 1 3 102 3 9 100 6 all if blocks 1 110 1 3 110 3 13 99 6 all run say slime-cost",
+                    "execute if blocks 1 99 1 3 102 3 5 99 1 all run say cost-equal",
+                    "execute if blocks 1 110 1 3 110 3 9 99 1 all if entity @e[type=sceptre:obsidian_group,x=10,y=100,z=2,distance=..1] run say pierced",
                     "setblock 2 99 2 bedrock",
                     "execute if blocks 1 99 1 3 102 3 13 99 1 all run say blocked-batch",
                     "setblock 2 101 2 bedrock", "setblock 2 102 2 chest",
                     "execute if blocks 1 100 1 3 102 3 1 105 1 all "
                     'if entity @e[type=item,nbt={Item:{id:"minecraft:obsidian",count:2}}] run say partial-placement')
-    for marker in ("cost-equal", "pierced", "blocked-batch", "partial-placement"):
+    for marker in ("launch-damage", "moss-cost", "slime-cost", "cost-equal", "pierced", "blocked-batch", "partial-placement"):
         session.wait(marker, lambda: marker in server.read_text(errors="replace"))
     session.console("tick unfreeze")

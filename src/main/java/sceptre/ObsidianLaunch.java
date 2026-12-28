@@ -10,8 +10,6 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
 
 final class ObsidianLaunch {
-    private static final double SPEED = 1.5;
-
     private ObsidianLaunch() {}
 
     static boolean fire(ServerLevel level, ServerPlayer caster, HumanoidArm arm) {
@@ -24,7 +22,7 @@ final class ObsidianLaunch {
         var center = launchCenter(caster, direction, half);
         group.setPos(center.x, center.y - half, center.z);
         group.setOwner(caster);
-        group.setDeltaMovement(direction.scale(SPEED));
+        group.setDeltaMovement(direction.scale(FallingBlockGroup.OBSIDIAN.launchSpeed()));
         if (!level.addFreshEntity(group)) return false;
         ProjectileShotPayload.send(caster, arm, group.getId());
         level.playSound(null, center.x, center.y, center.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.65F, 0.65F);

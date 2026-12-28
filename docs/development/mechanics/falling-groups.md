@@ -1,11 +1,12 @@
 # 组合下落方块
 
-[FallingBlockGroup](../../../src/main/java/sceptre/FallingBlockGroup.java) 表示由同一种方块填满的正方体。每个实体类型在 [SceptreMod.registerGroup](../../../src/main/java/sceptre/SceptreMod.java) 绑定一种配置。配置给出方块状态、边长、伤害倍率、每个目标的减速比例和破坏系数。边长为 1 时也用同一套计算。暂不携带方块实体数据。
+[FallingBlockGroup](../../../src/main/java/sceptre/FallingBlockGroup.java) 表示由同一种方块填满的正方体。每个实体类型在 [SceptreMod.registerGroup](../../../src/main/java/sceptre/SceptreMod.java) 绑定一种配置。配置给出方块状态、边长、初速、初速下的撞击伤害、每个目标的减速比例和破坏系数。发射和伤害计算共用初速，调整初速时无需重新换算伤害倍率。边长为 1 时也用同一套计算。暂不携带方块实体数据。
 
 ## 碰撞与结算
 
 服务端每刻先施加重力。[GroupImpact](../../../src/main/java/sceptre/GroupImpact.java) 沿剩余位移扫过整个包围盒，对每个候选方块形状和生物包围盒计算三个坐标轴上重叠时间的交集。平行擦过边界不算命中。每个方块只取其各部分中最早的接触时间。忽略空气和纯流体，碰撞形状为空时检查轮廓形状，以便命中火把等方块。
 
+- 破坏消耗按硬度乘以破坏系数计算。先排除负硬度，再用 `MIN_BREAK_HARDNESS` 给可破坏方块的硬度设下限，让零硬度方块也能减速。
 - 先找最早一批接触，时间比例误差在 10⁻⁷ 内视为同时。用当前速度判断整批方块能否破坏。任一方块受保护、硬度为负或合计消耗达到当前速度时，停在接触点落地。预判通过后才逐格调用原版破坏逻辑。邻居更新及其他模组可能在执行期间改变方块，原版世界写入不提供事务回滚。
 - 生物按 UUID 记录。每刻移除已分离的目标，持续接触只算一次，存档同时保存接触集合、施法者与已飞行刻数。同批生物使用相同的碰撞前速度计算伤害。施法者、旁观者和受队伍友伤规则保护的玩家不会成为目标。
 - 方向保持不变，按新速度和本刻剩余时间重新查询。这样相隔一格的前后两面墙分别判定，第一面墙消耗的速度也影响本刻能到达的位置。整刻结束才计算空气阻力。
@@ -20,7 +21,7 @@
 ```mcfunction
 /tick freeze
 /fill 1 79 1 3 79 3 stone
-/summon sceptre:obsidian_group 2.5 80 2.5 {Motion:[0d,-1.26d,0d],NoGravity:1b}
+/summon sceptre:obsidian_group 2.5 80 2.5 {Motion:[0d,-0.675d,0d],NoGravity:1b}
 /tick step 1
 ```
 

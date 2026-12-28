@@ -24,8 +24,13 @@ import net.minecraft.world.level.storage.ValueOutput;
 
 /** One entity, one velocity and one landing grid for a solid cube of blocks. */
 public final class FallingBlockGroup extends Entity {
-    record Profile(BlockState state, int side, double damage, double hitLoss, double breakLoss) {}
-    static final Profile OBSIDIAN = new Profile(Blocks.OBSIDIAN.defaultBlockState(), 3, 8, 0.15, 0.08);
+    record Profile(BlockState state, int side, double launchSpeed, double launchDamage, double hitLoss, double breakLoss) {
+        float damageAt(double speed) {
+            return (float) (launchDamage * speed / launchSpeed);
+        }
+    }
+    static final Profile OBSIDIAN = new Profile(Blocks.OBSIDIAN.defaultBlockState(), 3, 1.5, 16, 0.15, 0.05);
+    private static final double MIN_BREAK_HARDNESS = 0.05;
 
     private final Profile profile;
     private final Set<UUID> touching = new HashSet<>();
@@ -105,7 +110,7 @@ public final class FallingBlockGroup extends Entity {
                 var damage = new DamageSource(damageSources().fallingBlock(this).typeHolder(), this, caster);
                 for (var target : hit.targets) {
                     touching.add(target.getUUID());
-                    target.hurtServer(level, damage, (float) (profile.damage() * speed));
+                    target.hurtServer(level, damage, profile.damageAt(speed));
                     retained *= 1 - profile.hitLoss();
                 }
             }
@@ -126,7 +131,7 @@ public final class FallingBlockGroup extends Entity {
             if (!mayEdit(level, caster, pos)) return Double.POSITIVE_INFINITY;
             float hardness = level.getBlockState(pos).getDestroySpeed(level, pos);
             if (hardness < 0) return Double.POSITIVE_INFINITY;
-            total += profile.breakLoss() * (0.25 + hardness);
+            total += profile.breakLoss() * Math.max(MIN_BREAK_HARDNESS, hardness);
         }
         return total;
     }
